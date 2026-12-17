@@ -121,6 +121,12 @@ function render(force) {
   if (data.note) el('small', data.note, $('state'));
   $('toggle').textContent = data.enabled ? 'หยุดระบบ' : 'เปิดระบบ';
   $('perday').value = data.per_day;
+  $('fb-on').hidden = !data.page;
+  $('fb-off').hidden = !!data.page;
+  if (data.page) {
+    $('fb-name').textContent = data.page.name || 'เชื่อมต่อแล้ว (ตั้งค่าจากเซิร์ฟเวอร์)';
+    $('fb-page').textContent = 'Page ID ' + data.page.id;
+  }
   $('ready').replaceChildren();
   for (const [ok, name, fix] of [[ready.ai, 'Workers AI', 'ผูก [ai] ใน wrangler.toml'], [ready.search, 'ค้นเว็บและหารูป', 'ตั้ง secret TAVILY_API_KEY'], [ready.facebook, 'Facebook Page', 'ใส่ Page ID และ Token ด้านล่าง']]) {
     el('li', name + (ok ? ': พร้อม' : ': ยังไม่พร้อม (' + fix + ')'), $('ready'), 'log' + (ok ? '' : ' bad'));
@@ -179,6 +185,12 @@ $('fb-save').onclick = () => act($('fb-save'), async () => {
   $('fb-token').value = '';
   await refresh(true);
   say('เชื่อมเพจ ' + r.page_name + ' แล้ว');
+});
+$('fb-out').onclick = () => act($('fb-out'), async () => {
+  if (!confirm('ออกจากระบบเพจนี้ใช่ไหม? ระบบจะหยุดโพสต์จนกว่าจะบันทึกเพจใหม่')) return;
+  await api('facebook/logout', {});
+  await refresh(true);
+  say('ออกจากระบบเพจแล้ว');
 });
 addEventListener('hashchange', route);
 route();

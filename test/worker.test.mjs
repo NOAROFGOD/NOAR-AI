@@ -516,3 +516,21 @@ test('facebook settings: checks the page, then is used', async t => {
   assert.equal(o.ready.facebook, true);
   assert.ok(!JSON.stringify(o).includes('abc'));
 });
+
+test('facebook settings: saves even when the migration was not applied', async t => {
+  const e = env({ FB_API_VERSION: 'v1' });
+  await e.DB.prepare('DROP TABLE fb_settings').run();
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ id: '55', name: 'P' }));
+  t.mock.method(console, 'error', () => {});
+  assert.equal((await call(e, 'facebook', 'POST', { page_id: '55', page_token: 'abc' })).status, 200);
+});
+
+test('facebook settings: page name is remembered, logout wins over configured values', async t => {
+  const e = env({ FB_API_VERSION: 'v1', FB_PAGE_ID: '9', FB_PAGE_TOKEN: 'old' });
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ id: '55', name: 'P' }));
+  const page = async () => (await (await call(e, 'autopilot')).json()).page;
+  await call(e, 'facebook', 'POST', { page_id: '55', page_token: 'abc' });
+  assert.deepEqual(await page(), { id: '55', name: 'P' });
+  assert.equal((await call(e, 'facebook/logout', 'POST', {})).status, 200);
+  assert.equal(await page(), null);
+});

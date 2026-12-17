@@ -261,6 +261,7 @@ export async function overview(env) {
   const cfg = await db.prepare("SELECT enabled, per_day, note, (lock_until IS NOT NULL AND lock_until > datetime('now')) AS busy FROM autopilot WHERE id=1").first();
   return {
     now: Date.now(), next: await nextPost(env, cfg),
+    page: fbReady(env) ? { id: String(env.FB_PAGE_ID).trim(), name: env.FB_PAGE_NAME || '' } : null,
     categories: CATEGORIES, enabled: !!cfg.enabled, busy: !!cfg.busy, per_day: cfg.per_day, note: cfg.note,
     ready: { ai: !!env.AI, search: !!env.TAVILY_API_KEY, facebook: fbReady(env) },
     waiting: (await all(WAITING)).map(p => short(p, p)),

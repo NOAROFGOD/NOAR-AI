@@ -6,7 +6,7 @@ import { posts, publishFacebook } from './posts.js';
 import { fbReady } from './facebook.js';
 import { checkClaims } from './claims.js';
 import { Fail } from './fail.js';
-import { withFb, saveFb } from './settings.js';
+import { withFb, saveFb, logoutFb } from './settings.js';
 import { SECURITY_HEADERS, hit, tooMany, isExpensive, readText, audit, cleanup } from './guard.js';
 
 const json = (data, status = 200, headers = {}) => Response.json(data, { status, headers: { ...SECURITY_HEADERS, ...headers } });
@@ -189,6 +189,7 @@ async function route(req, env) {
   const find = async () => await db.prepare('SELECT * FROM products WHERE id=?').bind(id).first() || (() => { throw new Fail(404, 'ไม่พบสินค้า'); })();
 
   if (res === 'health' && m === 'GET' && !id) return health(env);
+  if (res === 'facebook' && m === 'POST' && id === 'logout') return json(await logoutFb(env));
   if (res === 'facebook' && m === 'POST' && !id) return json(await saveFb(env, body));
   if (res === 'products') {
     if (m === 'GET' && !id) return json((await db.prepare('SELECT p.*, (SELECT group_concat(price, \' → \') FROM (SELECT price FROM price_history WHERE product_id=p.id ORDER BY id)) AS history FROM products p ORDER BY id DESC').all()).results);
