@@ -6,6 +6,7 @@ import { posts, publishFacebook } from './posts.js';
 import { fbReady } from './facebook.js';
 import { checkClaims } from './claims.js';
 import { Fail } from './fail.js';
+import { withFb, saveFb } from './settings.js';
 import { SECURITY_HEADERS, hit, tooMany, isExpensive, readText, audit, cleanup } from './guard.js';
 
 const json = (data, status = 200, headers = {}) => Response.json(data, { status, headers: { ...SECURITY_HEADERS, ...headers } });
@@ -159,7 +160,7 @@ async function agent(env, topic) {
 }
 
 const TABLES = ['products', 'drafts', 'ai_usage', 'research_results', 'analyses', 'price_history', 'contents', 'content_templates',
-  'image_designs', 'affiliate_links', 'jobs', 'job_logs', 'reports', 'rate_limits', 'audit_logs', 'autopilot', 'autopilot_runs', 'service_logs'];
+  'image_designs', 'affiliate_links', 'jobs', 'job_logs', 'reports', 'rate_limits', 'audit_logs', 'autopilot', 'autopilot_runs', 'service_logs', 'fb_settings'];
 
 // what the autopilot needs from this file (kept here to avoid a circular import)
 const PILOT = { chat, caption, research, readPages };
@@ -188,6 +189,7 @@ async function route(req, env) {
   const find = async () => await db.prepare('SELECT * FROM products WHERE id=?').bind(id).first() || (() => { throw new Fail(404, 'ไม่พบสินค้า'); })();
 
   if (res === 'health' && m === 'GET' && !id) return health(env);
+  if (res === 'facebook' && m === 'POST' && !id) return json(await saveFb(env, body));
   if (res === 'products') {
     if (m === 'GET' && !id) return json((await db.prepare('SELECT p.*, (SELECT group_concat(price, \' → \') FROM (SELECT price FROM price_history WHERE product_id=p.id ORDER BY id)) AS history FROM products p ORDER BY id DESC').all()).results);
     if (m === 'POST' && !id) {
@@ -252,6 +254,7 @@ async function route(req, env) {
 
 export default {
   async scheduled(event, env) {
+    env = await withFb(env);
     await cleanup(env.DB);
     await runDue(env.DB, q => research(env, q));
     if ((await env.DB.prepare('SELECT enabled FROM autopilot WHERE id=1').first())?.enabled) await refill(env, PILOT).catch(console.error);
@@ -259,7 +262,7 @@ export default {
   },
   async fetch(req, env) {
     try {
-      const res = await route(req, env);
+      const res = await route(req, await withFb(env));
       if (req.method !== 'GET' && res.status < 400) await audit(env.DB, req.method, new URL(req.url).pathname, res.status).catch(console.error);
       return res;
     } catch (e) {

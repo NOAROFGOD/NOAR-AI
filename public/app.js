@@ -122,7 +122,7 @@ function render(force) {
   $('toggle').textContent = data.enabled ? 'หยุดระบบ' : 'เปิดระบบ';
   $('perday').value = data.per_day;
   $('ready').replaceChildren();
-  for (const [ok, name, fix] of [[ready.ai, 'Workers AI', 'ผูก [ai] ใน wrangler.toml'], [ready.search, 'ค้นเว็บและหารูป', 'ตั้ง secret TAVILY_API_KEY'], [ready.facebook, 'Facebook Page', 'ตั้ง FB_PAGE_ID และ FB_PAGE_TOKEN']]) {
+  for (const [ok, name, fix] of [[ready.ai, 'Workers AI', 'ผูก [ai] ใน wrangler.toml'], [ready.search, 'ค้นเว็บและหารูป', 'ตั้ง secret TAVILY_API_KEY'], [ready.facebook, 'Facebook Page', 'ใส่ Page ID และ Token ด้านล่าง']]) {
     el('li', name + (ok ? ': พร้อม' : ': ยังไม่พร้อม (' + fix + ')'), $('ready'), 'log' + (ok ? '' : ' bad'));
   }
   $('logs').replaceChildren();
@@ -174,6 +174,12 @@ $('postnow').onclick = () => act($('postnow'), async () => {
 });
 $('toggle').onclick = () => act($('toggle'), () => send(data.enabled ? 'stop' : 'start', {}, 'บันทึกแล้ว'));
 $('perday').onchange = () => act($('perday'), () => send('config', { per_day: Number($('perday').value) }, 'บันทึกแล้ว'));
+$('fb-save').onclick = () => act($('fb-save'), async () => {
+  const r = await api('facebook', { page_id: $('fb-id').value, page_token: $('fb-token').value });
+  $('fb-token').value = '';
+  await refresh(true);
+  say('เชื่อมเพจ ' + r.page_name + ' แล้ว');
+});
 addEventListener('hashchange', route);
 route();
 setInterval(() => { if (!$('app').hidden && !document.hidden) refresh().catch(() => {}); }, 30000);

@@ -420,6 +420,17 @@ test('autopilot: shows the next post time, and "post now" skips the wait but not
   assert.equal((await (await call(e, 'autopilot/now', 'POST', {})).json()).result.skipped, 'off');
 });
 
+test('Facebook: a token with stray characters is cleaned or refused before any request', async t => {
+  const { postToFacebook } = await import('../src/facebook.js');
+  let sent = 0, auth = '';
+  t.mock.method(globalThis, 'fetch', async (_u, init) => { sent++; auth = init.headers.authorization; return Response.json({ id: '1_2' }); });
+  const base = { FB_PAGE_ID: ' 123\n', FB_API_VERSION: 'v1' };
+  assert.equal((await postToFacebook({ ...base, FB_PAGE_TOKEN: 'tok\n' }, { text: 'x' })).id, '1_2');
+  assert.equal(auth, 'Bearer tok');
+  await assert.rejects(postToFacebook({ ...base, FB_PAGE_TOKEN: 'tok ใส่ที่นี่' }, { text: 'x' }), /FB_PAGE_TOKEN/);
+  assert.equal(sent, 1);
+});
+
 test('autopilot: a rejected picture falls back to a text post', async t => {
   const w = mockWorld(t, { images: ['https://img.example/x.jpg'], photoFail: true }); const e = pilotEnv();
   await add(e);
@@ -493,4 +504,15 @@ test('autopilot: score uses only known numbers', () => {
   assert.ok(score({ price: 1000, commission_rate: 10, sales: 5000, rating: 4.8 }) > score({ price: 100, commission_rate: 1, sales: 5 }));
   assert.ok(Number.isFinite(score({})));
   assert.ok(score({ last_price: 90, prev_price: 100 }) > score({ last_price: 100, prev_price: 90 }));
+});
+
+test('facebook settings: checks the page, then is used', async t => {
+  const e = env({ FB_API_VERSION: 'v1' });
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ id: '55', name: 'P' }));
+  const save = b => call(e, 'facebook', 'POST', { page_id: '55', page_token: 'abc', ...b });
+  assert.equal((await save({ page_id: '56' })).status, 400);
+  assert.equal((await save({})).status, 200);
+  const o = await (await call(e, 'autopilot')).json();
+  assert.equal(o.ready.facebook, true);
+  assert.ok(!JSON.stringify(o).includes('abc'));
 });
