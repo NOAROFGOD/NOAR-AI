@@ -6,17 +6,10 @@ import { posts, publishFacebook } from './posts.js';
 import { fbReady } from './facebook.js';
 import { checkClaims } from './claims.js';
 import { Fail } from './fail.js';
-import { SECURITY_HEADERS, hit, blocked, tooMany, isExpensive, readText, audit, cleanup } from './guard.js';
+import { SECURITY_HEADERS, hit, tooMany, isExpensive, readText, audit, cleanup } from './guard.js';
 
 const json = (data, status = 200, headers = {}) => Response.json(data, { status, headers: { ...SECURITY_HEADERS, ...headers } });
 const NUMERIC = ['products', 'drafts', 'links', 'jobs'];
-
-async function authorized(req, env) {
-  if (!env.ADMIN_TOKEN) return false;
-  const hash = async s => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
-  const [a, b] = await Promise.all([hash(req.headers.get('authorization') || ''), hash('Bearer ' + String(env.ADMIN_TOKEN).trim())]);
-  return a.reduce((diff, v, i) => diff | (v ^ b[i]), 0) === 0;
-}
 
 function num(v, max) {
   if (v === '' || v == null) return null;
@@ -175,7 +168,7 @@ const PILOT = { chat, caption, research, readPages };
 async function health(env) {
   const have = new Set((await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table'").all()).results.map(r => r.name));
   const missing_tables = TABLES.filter(t => !have.has(t));
-  const config = { admin_token_32: env.ADMIN_TOKEN.length >= 32, ai_binding: !!env.AI, tavily_key: !!env.TAVILY_API_KEY };
+  const config = { ai_binding: !!env.AI, tavily_key: !!env.TAVILY_API_KEY };
   const ok = !missing_tables.length && Object.values(config).every(Boolean);
   return json({ ok, missing_tables, config, optional: { facebook: fbReady(env) }, model: env.AI_MODEL }, ok ? 200 : 503);
 }
@@ -266,13 +259,6 @@ export default {
   },
   async fetch(req, env) {
     try {
-      // refuse a client that keeps guessing the token before even checking the token
-      const who = 'bad-token:' + (req.headers.get('cf-connecting-ip') || 'local');
-      if (await blocked(env.DB, who, 10, 900)) throw tooMany(900);
-      if (!await authorized(req, env)) {
-        await hit(env.DB, who, 10, 900);
-        return json({ error: 'รหัสผู้ดูแลไม่ถูกต้อง' }, 401);
-      }
       const res = await route(req, env);
       if (req.method !== 'GET' && res.status < 400) await audit(env.DB, req.method, new URL(req.url).pathname, res.status).catch(console.error);
       return res;
