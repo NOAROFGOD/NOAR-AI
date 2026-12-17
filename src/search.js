@@ -76,3 +76,24 @@ export async function searchShopee(env, topic) {
     return [{ title, url: r.url, text: String(r.content || '').slice(0, 600) }];
   });
 }
+
+// Up to 4 picture links: from the product page first, then from a web search for the exact name. The owner removes wrong ones.
+export async function webImages(env, name, page) {
+  const call = async (path, body) => {
+    try {
+      const res = await fetch('https://api.tavily.com/' + path, { method: 'POST', signal: AbortSignal.timeout(20000),
+        headers: { authorization: 'Bearer ' + env.TAVILY_API_KEY, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      return res.ok ? await res.json() : {};
+    } catch (e) { console.error(e); return {}; }
+  };
+  const found = new Set();
+  const add = list => { for (const x of list || []) {
+    try {
+      const u = new URL(typeof x === 'string' ? x : x.url);
+      if (u.protocol === 'https:' && u.href.length <= 2000 && !/logo|icon|sprite|avatar|banner|\.(svg|gif)/i.test(u.pathname) && found.size < 4) found.add(u.href);
+    } catch { /* skip */ }
+  } };
+  if (page) add((await call('extract', { urls: [page], include_images: true })).results?.[0]?.images);
+  if (found.size < 3) add((await call('search', { query: name, max_results: 5, include_images: true })).images);
+  return [...found];
+}

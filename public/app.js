@@ -54,6 +54,8 @@ function uploader(p, parent) {
     ai.blur();
     await send('ai', { product_id: p.id, on: !p.ai }, p.ai ? 'แนบรูปเองได้แล้ว' : 'สร้างรูปแล้ว');
   });
+  const web = el('button', 'ดึงรูปจากเว็บ', parent, 'quiet');
+  web.onclick = () => act(web, async () => { web.blur(); say('กำลังหารูป'); await send('web', { product_id: p.id }, 'ได้รูปแล้ว แตะรูปที่ไม่ตรงเพื่อเอาออก'); });
   if (p.ai) return;
   const input = el('input', '', parent); input.type = 'file'; input.accept = 'image/*'; input.hidden = true;
   const b = el('button', '+ รูป', parent, 'quiet');
@@ -87,6 +89,14 @@ function renderFilters() {
   }
 }
 function gallery(p, parent) {
+  if (p.web.length && !p.photos.length) {
+    const box = el('div', '', parent, 'gallery web');
+    for (const w of p.web) {
+      const b = el('button', '', box, 'shot'); b.setAttribute('aria-label', 'เอารูปนี้ออก');
+      const i = el('img', '', b); i.src = w.url; i.alt = ''; i.loading = 'lazy'; i.referrerPolicy = 'no-referrer';
+      b.onclick = () => act(b, async () => { if (!confirm('เอารูปนี้ออก?')) return; b.blur(); await send('web', { product_id: p.id, remove: w.id }, 'เอาออกแล้ว'); });
+    }
+  }
   if (!p.photos.length) return;
   const row = el('div', '', parent, 'gallery');
   for (const id of p.photos) {
@@ -194,6 +204,7 @@ function render(force) {
   $('state').textContent = !data.enabled ? 'ระบบหยุดอยู่' : data.busy ? 'ระบบกำลังทำงาน' : 'ระบบเปิดอยู่';
   if (data.note) el('small', data.note, $('state'));
   $('toggle').textContent = data.enabled ? 'หยุดระบบ' : 'เปิดระบบ';
+  if (document.activeElement !== $('price')) $('price').value = data.priceRange;
   $('perday').value = data.per_day;
   $('perday').disabled = data.times.length > 0;
   if (document.activeElement !== $('times')) $('times').value = data.times.join(', ');
@@ -245,7 +256,7 @@ function renderNext() {
 }
 
 refresh(true).catch(e => say(e.message));
-$('find').onclick = () => act($('find'), async () => { say('กำลังหาสินค้า อาจใช้เวลา 1-2 นาที'); await send('find', { category: filter, keyword: $('keyword').value }, filter ? 'ค้นหาในหมวด ' + filter + ' เสร็จแล้ว' : 'ค้นหาเสร็จแล้ว'); });
+$('find').onclick = () => act($('find'), async () => { say('กำลังหาสินค้า อาจใช้เวลา 1-2 นาที'); await send('find', { category: filter, keyword: $('keyword').value, price: $('price').value }, filter ? 'ค้นหาในหมวด ' + filter + ' เสร็จแล้ว' : 'ค้นหาเสร็จแล้ว'); });
 $('postnow').onclick = () => act($('postnow'), async () => {
   if (!confirm('ให้ AI โพสต์สินค้าขึ้นเพจ Facebook ตอนนี้เลยใช่ไหม? ข้ามเวลารอและโควตาต่อวัน')) return;
   say('กำลังให้ AI เขียนแคปชันและโพสต์ อาจใช้เวลาครึ่งนาที');

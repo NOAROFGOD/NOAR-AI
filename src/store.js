@@ -9,6 +9,7 @@ export async function ensure(db) {
   await db.prepare('CREATE TABLE IF NOT EXISTS product_photos (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE, data TEXT NOT NULL)').run();
   await db.prepare('CREATE TABLE IF NOT EXISTS product_captions (product_id INTEGER PRIMARY KEY REFERENCES products(id) ON DELETE CASCADE, caption TEXT NOT NULL)').run();
   await db.prepare('CREATE TABLE IF NOT EXISTS product_ai (product_id INTEGER PRIMARY KEY REFERENCES products(id) ON DELETE CASCADE)').run();
+  await db.prepare('CREATE TABLE IF NOT EXISTS product_web (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE, url TEXT NOT NULL)').run();
   // move photos attached by the previous version
   await db.prepare('INSERT INTO product_photos(product_id,data) SELECT product_id,data FROM product_uploads').run();
   await db.prepare('DELETE FROM product_uploads').run();

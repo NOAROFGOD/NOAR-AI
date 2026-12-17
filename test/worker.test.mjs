@@ -338,8 +338,8 @@ function mockWorld(t, st = {}) {
     if (u === 'https://api.tavily.com/extract') return Response.json({ results: [] });
     const sys = JSON.parse(init.body).messages[0].content; st.ai.push(sys.slice(0, 12));
     if (sys.includes('สกัดรายชื่อ')) return aiReply(st.extract ?? JSON.stringify({ products: [
-      { name: 'พัดลมพกพา Mini Fan', category: 'ของใช้', fact: 'เว็บบล็อกระบุว่าได้รับความนิยมมาก', demand: 4, sources: [1] },
-      { name: 'สินค้าไม่มีแหล่งอ้างอิง', fact: 'x', sources: [9] }] }));
+      { brand: 'Mini', name: 'พัดลมพกพา Mini Fan', category: 'ของใช้', fact: 'เว็บบล็อกระบุว่าได้รับความนิยมมาก', demand: 4, sources: [1] },
+      { brand: 'Mini', name: 'สินค้าไม่มีแหล่งอ้างอิง', fact: 'x', sources: [9] }] }));
     if (sys.includes('เลือกสินค้า')) return aiReply(st.choose ?? JSON.stringify({ product_id: 999, reason: 'ผิด id' }));
     return aiReply(st.caption ?? 'สินค้าน่าสนใจ ลิงก์ Affiliate');
   });
@@ -383,8 +383,8 @@ test('autopilot: a suggestion points to the exact Shopee listing it cited, never
     { url: 'https://shopee.co.th/search?keyword=fan', title: 'ผลค้นหา', content: 'x' },
     { url: 'https://evil.example/a-i.1.2', title: 'ปลอม', content: 'x' }],
     extract: JSON.stringify({ products: [
-      { name: 'พัดลมพกพา Mini Fan', fact: 'หน้าสินค้าระบุว่าขายดี', demand: 4, price_thb: 1199, sources: [1], url: 'https://evil.example/x' },
-      { name: 'บทความเฉยๆ', fact: 'x', demand: 3, price_thb: 777, sources: [2] }] }) });
+      { brand: 'Mini', name: 'พัดลมพกพา Mini Fan', fact: 'หน้าสินค้าระบุว่าขายดี', demand: 4, price_thb: 1199, sources: [1], url: 'https://evil.example/x' },
+      { brand: 'Mini', name: 'บทความเฉยๆ', fact: 'x', demand: 3, price_thb: 777, sources: [2] }] }) });
   const e = pilotEnv();
   const found = await (await call(e, 'autopilot/find', 'POST', {})).json();
   assert.deepEqual(found.waiting.map(p => [p.name, p.product_url]).reverse(), [['พัดลมพกพา Mini Fan', listing]]);
@@ -394,7 +394,7 @@ test('autopilot: a suggestion points to the exact Shopee listing it cited, never
 
 test('autopilot: categories are a fixed list, old free text is mapped, and a chosen category sets the search topic', async t => {
   assert.deepEqual([normalizeCat('เครื่องใช้ในบ้าน'), normalizeCat('ของใช้ในครัว'), normalizeCat('xyz', 'เสื้อยืดคอกลม'), normalizeCat('', 'abc')], ['เครื่องใช้ในบ้าน', 'ของใช้ในครัว', 'เสื้อผ้าแฟชั่น', 'อื่นๆ']);
-  const w = mockWorld(t, { extract: JSON.stringify({ products: [{ name: 'พัดลมพกพา Mini Fan', category: 'อิเล็กทรอนิกส์', fact: 'ขายดี', demand: 4, sources: [1] }] }) }); const e = pilotEnv();
+  const w = mockWorld(t, { extract: JSON.stringify({ products: [{ brand: 'Mini', name: 'พัดลมพกพา Mini Fan', category: 'อิเล็กทรอนิกส์', fact: 'ขายดี', demand: 4, sources: [1] }] }) }); const e = pilotEnv();
   const s = await (await call(e, 'autopilot/find', 'POST', { category: 'อิเล็กทรอนิกส์' })).json();
   assert.equal(s.categories.length, CATEGORIES.length);
   assert.deepEqual([s.waiting[0].cat, s.logs[0].message.includes('อิเล็กทรอนิกส์ขายดี')], ['อิเล็กทรอนิกส์', true]);

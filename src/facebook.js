@@ -19,15 +19,18 @@ export async function postToFacebook(env, { text, imageUrl, imageBytes, images }
     for (const [i, img] of images.entries()) {
       const f = new FormData();
       f.set('published', 'false');
-      f.set('source', new Blob([img], { type: 'image/jpeg' }), `p${i}.jpg`);
+      if (typeof img === 'string') f.set('url', img);
+      else f.set('source', new Blob([img], { type: 'image/jpeg' }), `p${i}.jpg`);
       let r, d = {};
       try {
         r = await fetch(`https://graph.facebook.com/${env.FB_API_VERSION}/${pageId}/photos`, { method: 'POST', signal: AbortSignal.timeout(30000), headers: { authorization: 'Bearer ' + token }, body: f });
         d = await r.json();
       } catch (e) { console.error(e); }
+      if (typeof img === 'string' && r && (!r.ok || !d.id)) continue; // a web picture Facebook cannot read is left out
       if (!r?.ok || !d.id) { const e = new Fail(502, 'อัปโหลดรูปไป Facebook ไม่สำเร็จ ' + String(d.error?.message || '').slice(0, 120)); e.rejected = true; throw e; }
-      form.set(`attached_media[${i}]`, JSON.stringify({ media_fbid: d.id }));
+      form.set(`attached_media[${[...form.keys()].length - 1}]`, JSON.stringify({ media_fbid: d.id }));
     }
+    if ([...form.keys()].length < 2) { const e = new Fail(502, 'Facebook อ่านรูปจากเว็บไม่ได้'); e.rejected = true; throw e; }
   } else if (imageBytes) {
     form = new FormData();
     form.set('caption', text);
