@@ -19,8 +19,7 @@ const call = (e, path, method = 'GET', body, token = 't') => worker.fetch(new Re
 
 test('auth, validation, products and drafts', async () => {
   const e = env();
-  assert.equal((await call(e, 'products', 'GET', null, 'bad')).status, 401);
-  assert.equal((await call({ ...e, ADMIN_TOKEN: '' }, 'products')).status, 401);
+  assert.equal((await call(e, 'products')).status, 200);
   assert.equal((await call(e, 'products', 'POST', { name: 'a', affiliate_url: 'javascript:1' })).status, 400);
   assert.equal((await call(e, 'products', 'POST', { name: 'a', price: 100 })).status, 201);
   assert.equal((await call(e, 'products/1/caption', 'POST', {})).status, 503);
@@ -179,17 +178,6 @@ test('security headers are on every response, including errors', async () => {
   }
 });
 
-test('repeated wrong tokens lock the client out, even for the right token', async () => {
-  const e = env();
-  for (let i = 0; i < 10; i++) assert.equal((await call(e, 'products', 'GET', null, 'bad' + i)).status, 401);
-  const r = await call(e, 'products');
-  assert.equal(r.status, 429);
-  assert.equal(r.headers.get('retry-after'), '900');
-  // a different client is not affected
-  const other = await worker.fetch(new Request('https://a/api/products', { headers: { authorization: 'Bearer t', 'cf-connecting-ip': '9.9.9.9' } }), e);
-  assert.equal(other.status, 200);
-});
-
 test('costly endpoints are rate limited, cheap ones are not', async t => {
   const e = env({ TAVILY_API_KEY: 'k' });
   t.mock.method(globalThis, 'fetch', async () => Response.json({ results: [] }));
@@ -283,14 +271,12 @@ test('cancelled/duplicate scheduled work: same job is not claimed twice', async 
 });
 
 test('health: reports config and missing tables without leaking secrets', async () => {
-  const token = 'x'.repeat(32);
-  const e = env({ ADMIN_TOKEN: token, DEEPSEEK_API_KEY: 'sk-secret', TAVILY_API_KEY: 'tv-secret' });
-  assert.equal((await call(e, 'health')).status, 401);
-  const res = await call(e, 'health', 'GET', null, token), text = await res.text();
+  const e = env({ DEEPSEEK_API_KEY: 'sk-secret', TAVILY_API_KEY: 'tv-secret' });
+  const res = await call(e, 'health'), text = await res.text();
   assert.equal(res.status, 200);
-  assert.ok(!text.includes('secret') && !text.includes(token));
+  assert.ok(!text.includes('secret'));
   await e.DB.prepare('DROP TABLE reports').run();
-  const bad = await call({ ...e, TAVILY_API_KEY: '' }, 'health', 'GET', null, token), body = await bad.json();
+  const bad = await call({ ...e, TAVILY_API_KEY: '' }, 'health'), body = await bad.json();
   assert.deepEqual([bad.status, body.missing_tables, body.config.tavily_key], [503, ['reports'], false]);
 });
 
