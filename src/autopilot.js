@@ -188,17 +188,17 @@ async function pipeline(env, deps, now, run) {
   }
 }
 
-async function guarded(env, deps, now, force) {
+async function guarded(env, deps, now, force, manual) {
   const db = env.DB;
   const cfg = await db.prepare('SELECT * FROM autopilot WHERE id=1').first();
   if (!cfg.enabled) return { skipped: 'off' };
-  if (!force) { const h = bangkok(now).getUTCHours(); if (h < WINDOW[0] || h >= WINDOW[1]) return { skipped: 'outside_hours' }; }
+  if (!force && !manual) { const h = bangkok(now).getUTCHours(); if (h < WINDOW[0] || h >= WINDOW[1]) return { skipped: 'outside_hours' }; }
   const today = (await db.prepare("SELECT date('now','+7 hours') AS d").first()).d;
   const c = await db.prepare("SELECT coalesce(sum(status IN ('posted','drafted')),0) AS ok, coalesce(sum(status='failed'),0) AS bad FROM autopilot_runs WHERE date(created_at,'+7 hours')=?").bind(today).first();
-  if (c.ok >= cfg.per_day) return { skipped: 'daily_quota_done' };
-  if (c.bad >= MAX_FAILS_PER_DAY) return { skipped: 'too_many_failures_today' };
+  if (!manual && c.ok >= cfg.per_day) return { skipped: 'daily_quota_done' };
+  if (!manual && c.bad >= MAX_FAILS_PER_DAY) return { skipped: 'too_many_failures_today' };
   const gap = `-${Math.min(4, Math.floor(12 / cfg.per_day))} hours`;
-  if (await db.prepare("SELECT 1 FROM autopilot_runs WHERE created_at > datetime('now', CASE WHEN status IN ('posted','drafted') THEN ? ELSE '-1 hours' END) LIMIT 1").bind(gap).first()) return { skipped: 'waiting' };
+  if (!manual && await db.prepare("SELECT 1 FROM autopilot_runs WHERE created_at > datetime('now', CASE WHEN status IN ('posted','drafted') THEN ? ELSE '-1 hours' END) LIMIT 1").bind(gap).first()) return { skipped: 'waiting' };
   // we hold the lock, so any row still "running" was cut off
   await db.prepare("UPDATE autopilot_runs SET status='failed', message='ถูกตัดกลางคัน' WHERE status='running'").run();
   // nothing to post, or nowhere to post: wait quietly instead of recording a failure
@@ -222,19 +222,45 @@ async function guarded(env, deps, now, force) {
 }
 
 // force: skip the posting-hours window (used by the Start button). Daily cap, gap and lock still apply.
-export async function tick(env, deps, { now = Date.now(), force = false } = {}) {
+// manual: the owner pressed "post now" - also skips the daily cap, the gap and the failure cap. Lock, link, Facebook and the claim check still apply.
+export async function tick(env, deps, { now = Date.now(), force = false, manual = false } = {}) {
   const db = env.DB;
   if (!(await db.prepare('SELECT enabled FROM autopilot WHERE id=1').first())?.enabled) return { skipped: 'off' };
   const got = await db.prepare("UPDATE autopilot SET lock_until=datetime('now','+20 minutes') WHERE id=1 AND (lock_until IS NULL OR lock_until<=datetime('now')) RETURNING id").first();
   if (!got) return { skipped: 'busy' };
-  try { return await guarded(env, deps, now, force); }
+  try { return await guarded(env, deps, now, force, manual); }
   finally { await db.prepare('UPDATE autopilot SET lock_until=NULL WHERE id=1').run(); }
+}
+
+// When the cron will next try to post, following the same rules as guarded(). The cron runs every 15 minutes, so the time is rounded up to a quarter hour.
+async function nextPost(env, cfg, now = Date.now()) {
+  const db = env.DB;
+  if (!cfg.enabled) return { at: null, why: 'off' };
+  if (!(await candidates(db)).length) return { at: null, why: 'no_link' };
+  if (!fbReady(env)) return { at: null, why: 'no_facebook' };
+  const today = (await db.prepare("SELECT date('now','+7 hours') AS d").first()).d;
+  const c = await db.prepare("SELECT coalesce(sum(status IN ('posted','drafted')),0) AS ok, coalesce(sum(status='failed'),0) AS bad FROM autopilot_runs WHERE date(created_at,'+7 hours')=?").bind(today).first();
+  const utc = v => Date.parse(v.replace(' ', 'T') + 'Z');
+  const dayStart = (t, add) => { const b = bangkok(t); return Date.UTC(b.getUTCFullYear(), b.getUTCMonth(), b.getUTCDate() + add, WINDOW[0]) - 7 * 3600e3; };
+  let t = now;
+  if (c.bad >= MAX_FAILS_PER_DAY || c.ok >= cfg.per_day) t = dayStart(now, 1);
+  else {
+    const gapH = Math.min(4, Math.floor(12 / cfg.per_day));
+    const ok = await db.prepare("SELECT max(created_at) AS t FROM autopilot_runs WHERE status IN ('posted','drafted')").first();
+    const bad = await db.prepare("SELECT max(created_at) AS t FROM autopilot_runs WHERE status NOT IN ('posted','drafted')").first();
+    if (ok?.t) t = Math.max(t, utc(ok.t) + gapH * 3600e3);
+    if (bad?.t) t = Math.max(t, utc(bad.t) + 3600e3);
+    const h = bangkok(t).getUTCHours();
+    if (h < WINDOW[0]) t = dayStart(t, 0); else if (h >= WINDOW[1]) t = dayStart(t, 1);
+  }
+  return { at: new Date(Math.ceil(t / 900e3) * 900e3).toISOString(), why: 'ok' };
 }
 
 export async function overview(env) {
   const db = env.DB, all = async q => (await db.prepare(q).all()).results;
   const cfg = await db.prepare("SELECT enabled, per_day, note, (lock_until IS NOT NULL AND lock_until > datetime('now')) AS busy FROM autopilot WHERE id=1").first();
   return {
+    now: Date.now(), next: await nextPost(env, cfg),
     categories: CATEGORIES, enabled: !!cfg.enabled, busy: !!cfg.busy, per_day: cfg.per_day, note: cfg.note,
     ready: { ai: !!env.AI, search: !!env.TAVILY_API_KEY, facebook: fbReady(env) },
     waiting: (await all(WAITING)).map(p => short(p, p)),
@@ -265,6 +291,9 @@ export async function autopilotApi(env, m, id, deps, body) {
     if (!env.AI || !env.TAVILY_API_KEY) throw new Fail(503, 'ต้องมี Workers AI และ TAVILY_API_KEY ก่อน');
     const r = await refill(env, deps, { force: true, category: (await body()).category });
     if (r.error) throw new Fail(502, r.error);
+  } else if (id === 'now') {
+    const r = await tick(env, deps, { manual: true });
+    return [{ ...await overview(env), result: r }];
   } else if (id === 'config') {
     const n = (await body()).per_day;
     if (!Number.isInteger(n) || n < 1 || n > 6) throw new Fail(400, 'โพสต์ต่อวันต้องเป็น 1-6');

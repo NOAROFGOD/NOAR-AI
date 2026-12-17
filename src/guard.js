@@ -34,7 +34,7 @@ export const tooMany = windowSec => new Fail(429, 'เรียกใช้บ�
 export function isExpensive(method, res, id, action) {
   if (method !== 'POST') return false;
   return ['agent', 'research', 'analyses'].includes(res) || (res === 'content' && id === 'generate')
-    || (res === 'images' && id === 'prompt') || (res === 'products' && ['caption', 'autopost'].includes(action)) || (res === 'drafts' && action === 'facebook') || (res === 'autopilot' && id === 'find');
+    || (res === 'images' && id === 'prompt') || (res === 'products' && ['caption', 'autopost'].includes(action)) || (res === 'drafts' && action === 'facebook') || (res === 'autopilot' && ['find', 'now'].includes(id));
 }
 
 // Read the body without ever holding more than `max` bytes.

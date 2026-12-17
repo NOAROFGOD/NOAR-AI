@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-let data, timer, filter = ''; // filter = selected category, '' = all
+let data, timer, tick1, skew = 0, refreshed = 0, filter = ''; // filter = selected category, '' = all
 const typed = {}; // unsaved input, kept across refreshes
 
 function el(tag, text, parent, cls) {
@@ -92,6 +92,8 @@ function render(force) {
   $('n-published').textContent = data.published;
   $('n-waiting').textContent = data.waiting.length;
   $('n-queued').textContent = data.queued.length;
+  skew = data.now - Date.now();
+  renderNext();
   renderFilters();
   const problem = !data.enabled ? 'ระบบหยุดอยู่ ดูรายละเอียดที่ Service' : !ready.ai || !ready.facebook ? 'ยังตั้งค่าไม่ครบ ระบบจึงยังโพสต์ไม่ได้ ดูที่ Service' : '';
   $('alert').textContent = problem;
@@ -140,9 +142,36 @@ function route() {
   }
 }
 const refresh = async force => { data = await api('autopilot'); render(force); };
+const WHY = { off: 'ระบบหยุดอยู่ เปิดระบบที่แท็บ Service', no_link: 'ยังไม่มีสินค้าที่มีลิงก์ จึงไม่มีอะไรให้โพสต์', no_facebook: 'ยังตั้งค่า Facebook ไม่ครบ ดูที่ Service' };
+const SKIP = { off: 'ระบบหยุดอยู่ เปิดระบบก่อน', busy: 'ระบบกำลังโพสต์อยู่ รอสักครู่', waiting_link: 'ไม่มีสินค้าที่มีลิงก์พร้อมโพสต์', no_facebook: 'ยังตั้งค่า Facebook ไม่ครบ' };
+const clock = ms => { const s = Math.max(0, Math.floor(ms / 1000)), p = n => String(n).padStart(2, '0'); return p(Math.floor(s / 3600)) + ':' + p(Math.floor(s % 3600 / 60)) + ':' + p(s % 60); };
+function renderNext() {
+  const n = data.next;
+  $('postnow').disabled = !data.enabled || data.busy;
+  $('next-why').textContent = n.at ? 'ระบบเช็กทุก 15 นาที ตามเวลาและโควตาต่อวัน' : WHY[n.why] || '';
+  clearInterval(tick1);
+  if (!n.at) { $('next-time').textContent = '-'; return; }
+  const left = () => Date.parse(n.at) - (Date.now() + skew);
+  const draw = () => {
+    const ms = left();
+    $('next-time').textContent = data.busy ? 'กำลังโพสต์…' : ms > 0 ? 'อีก ' + clock(ms) : 'ถึงเวลาแล้ว รอรอบเช็กถัดไป';
+    // once the time has passed, look again now and then so the page follows what the system did
+    if (ms <= 0 && Date.now() - refreshed > 30000) { refreshed = Date.now(); refresh(false).catch(() => {}); }
+  };
+  draw();
+  tick1 = setInterval(draw, 1000);
+}
 
 refresh(true).catch(e => say(e.message));
 $('find').onclick = () => act($('find'), async () => { say('กำลังหาสินค้า อาจใช้เวลา 1-2 นาที'); await send('find', { category: filter }, filter ? 'ค้นหาในหมวด ' + filter + ' เสร็จแล้ว' : 'ค้นหาเสร็จแล้ว'); });
+$('postnow').onclick = () => act($('postnow'), async () => {
+  if (!confirm('ให้ AI โพสต์สินค้าขึ้นเพจ Facebook ตอนนี้เลยใช่ไหม? ข้ามเวลารอและโควตาต่อวัน')) return;
+  say('กำลังให้ AI เขียนแคปชันและโพสต์ อาจใช้เวลาครึ่งนาที');
+  data = await api('autopilot/now', {});
+  render(true);
+  const r = data.result || {};
+  say(r.skipped ? SKIP[r.skipped] || 'ยังโพสต์ไม่ได้' : r.status === 'failed' ? 'โพสต์ไม่สำเร็จ: ' + r.message : r.message || 'โพสต์แล้ว');
+});
 $('toggle').onclick = () => act($('toggle'), () => send(data.enabled ? 'stop' : 'start', {}, 'บันทึกแล้ว'));
 $('perday').onchange = () => act($('perday'), () => send('config', { per_day: Number($('perday').value) }, 'บันทึกแล้ว'));
 addEventListener('hashchange', route);

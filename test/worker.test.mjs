@@ -400,6 +400,26 @@ test('autopilot: categories are a fixed list, old free text is mapped, and a cho
   assert.deepEqual([s.waiting[0].cat, s.logs[0].message.includes('อิเล็กทรอนิกส์ขายดี')], ['อิเล็กทรอนิกส์', true]);
 });
 
+test('autopilot: shows the next post time, and "post now" skips the wait but not the other checks', async t => {
+  const w = mockWorld(t, { caption: 'สินค้าน่าสนใจ https://s.example/1' }); const e = pilotEnv();
+  const empty = await pilot(e);
+  assert.deepEqual([empty.next.at, empty.next.why], [null, 'no_link']);
+  assert.equal((await (await call(e, 'autopilot/now', 'POST', {})).json()).result.skipped, 'waiting_link');
+  await add(e);
+  const s = await pilot(e);
+  assert.equal(s.next.why, 'ok');
+  assert.ok(Date.parse(s.next.at) >= Date.now() - 1000 && Date.parse(s.next.at) % 900000 === 0);
+  const first = (await (await call(e, 'autopilot/now', 'POST', {})).json()).result;
+  assert.deepEqual([first.ran, first.status, w.fb > 0], [true, 'posted', true]);
+  await add(e, 2); // the first product rests for 14 days
+  const again = await tick(e, fakeDeps, { now: noon });
+  assert.equal(again.skipped, 'waiting'); // the normal schedule still waits
+  assert.equal((await tick(e, fakeDeps, { manual: true, now: noon })).status, 'posted'); // the button does not
+  assert.equal((await pilot(e)).next.why, 'no_link'); // both products have now been posted
+  await call(e, 'autopilot/stop', 'POST', {});
+  assert.equal((await (await call(e, 'autopilot/now', 'POST', {})).json()).result.skipped, 'off');
+});
+
 test('autopilot: a rejected picture falls back to a text post', async t => {
   const w = mockWorld(t, { images: ['https://img.example/x.jpg'], photoFail: true }); const e = pilotEnv();
   await add(e);
