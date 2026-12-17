@@ -1,0 +1,29 @@
+name = "noar-affiliate-ai"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+
+[triggers]
+crons = ["0 * * * *"]
+
+[assets]
+directory = "./public"
+
+[ai]
+binding = "AI"
+
+[vars]
+# ถ้า -1214 ยังไม่ขึ้น Workers AI ให้ใช้ @cf/deepseek-ai/deepseek-v4.1-flash-1017
+AI_MODEL = "@cf/deepseek-ai/deepseek-v4.1-flash-1214"
+# ตรวจเวอร์ชันล่าสุดที่เอกสาร Meta Graph API แล้วแก้ที่นี่
+FB_API_VERSION = "v23.0"
+# Page ID ของเพจ (ไม่ใช่ความลับ); Token เก็บเป็น secret FB_PAGE_TOKEN
+FB_PAGE_ID = ""
+
+[[d1_databases]]
+binding = "DB"
+database_name = "noar"
+database_id = "REPLACE_WITH_YOUR_D1_ID"
+migrations_dir = "migrations"
+
+[observability]
+enabled = true

@@ -1,0 +1,4 @@
+CREATE TABLE research_results (
+  id INTEGER PRIMARY KEY, query TEXT NOT NULL, title TEXT NOT NULL,
+  url TEXT NOT NULL UNIQUE, domain TEXT NOT NULL, snippet TEXT NOT NULL,
+  published_at TEXT, retrieved_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);

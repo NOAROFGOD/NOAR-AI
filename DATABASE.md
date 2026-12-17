@@ -1,0 +1,20 @@
+# ฐานข้อมูล (D1)
+Schema จริงอยู่ใน migrations/ รันตามลำดับเลข และไม่แก้ไฟล์ที่รันแล้ว
+
+| ตาราง | ใช้เก็บ |
+|---|---|
+| products | สินค้า |
+| price_history | ประวัติราคา |
+| research_results | ผลค้นเว็บ URL และเวลาที่ดึง |
+| analyses | ผลวิเคราะห์ (JSON) |
+| ai_usage | token และเวลาตอบของ AI |
+| contents | คลังคอนเทนต์ |
+| content_templates | เทมเพลต |
+| image_designs | แบบภาพ (ไม่เก็บรูป) |
+| affiliate_links | ลิงก์ Affiliate |
+| drafts | โพสต์ร่างและที่เผยแพร่แล้ว |
+| jobs | งานตามเวลา |
+| job_logs | ล็อกงาน (200 รายการล่าสุด) |
+| reports | ตัวเลขที่ผู้ใช้กรอก |
+| rate_limits | ตัวนับคำขอ |
+| audit_logs | บันทึกการเปลี่ยนแปลง |

@@ -1,0 +1,13 @@
+# สถาปัตยกรรม
+Cloudflare Worker ตัวเดียว: เสิร์ฟ `public/` และ `/api/*`, ใช้ D1, เรียก DeepSeek และ Tavily, มี Cron ทุกชั่วโมง
+
+| ไฟล์ | หน้าที่ |
+|---|---|
+| src/worker.js | Auth, routing, สินค้า, DeepSeek, Agent, health |
+| src/search.js | Adapter ของ Tavily |
+| src/studio.js, claims.js | คอนเทนต์ ภาพ และตรวจคำกล่าวอ้าง |
+| src/posts.js | ลิงก์ Affiliate และโพสต์ (โพสต์เอง) |
+| src/auto.js | งานตามเวลา รายงาน สถิติ |
+| src/guard.js, fail.js | Rate limit, ขนาด body, headers, audit, error |
+
+ลำดับคำขอ: ตรวจการล็อก → Bearer token → rate limit → handler → audit (เฉพาะการเปลี่ยนแปลงที่สำเร็จ)

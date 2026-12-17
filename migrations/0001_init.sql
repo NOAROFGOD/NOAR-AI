@@ -1,0 +1,12 @@
+CREATE TABLE products (
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL, price REAL CHECK(price>=0),
+  commission_rate REAL CHECK(commission_rate BETWEEN 0 AND 100),
+  facts TEXT NOT NULL DEFAULT '', affiliate_url TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE drafts (
+  id INTEGER PRIMARY KEY,
+  product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  caption TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE ai_usage (
+  id INTEGER PRIMARY KEY, model TEXT, tokens_in INTEGER, tokens_out INTEGER,
+  latency_ms INTEGER, status INTEGER, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
