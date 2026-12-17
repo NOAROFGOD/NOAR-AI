@@ -20,7 +20,7 @@ export async function publishFacebook(env, db, id, b) {
   if (d.url && !d.active) throw new Fail(400, 'ลิงก์ที่เลือกถูกปิดใช้แล้ว');
   const warnings = checkClaims(d.caption, [d.name, d.price, d.facts].join(' '));
   if (warnings.length && b.force !== true) throw new Fail(409, 'ตรวจพบข้อความเสี่ยง แก้แคปชันก่อน หรือส่ง force:true: ' + warnings.join(' | '));
-  const post = await postToFacebook(env, { text, imageUrl: b.image_url ? https(b.image_url) : null });
+  const post = await postToFacebook(env, { text: b.note ? `${text}\n\n${b.note}` : text, imageBytes: b.image_bytes instanceof Uint8Array ? b.image_bytes : null, imageUrl: b.image_url ? https(b.image_url) : null });
   await db.prepare("UPDATE drafts SET status='published', caption=?, post_url=?, published_at=CURRENT_TIMESTAMP WHERE id=?").bind(text, post.url, id).run();
   return { post_url: post.url };
 }

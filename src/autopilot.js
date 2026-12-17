@@ -4,7 +4,8 @@ import { Fail } from './fail.js';
 import { checkClaims } from './claims.js';
 import { fbReady } from './facebook.js';
 import { publishFacebook } from './posts.js';
-import { findImage, searchShopee, isShopeeListing } from './search.js';
+import { searchShopee, isShopeeListing } from './search.js';
+import { ensure, getSetting, setSetting, slots, parseTimes, makeImage, bytes } from './store.js';
 
 const WINDOW = [8, 22]; // Bangkok hours (UTC+7) in which the cron may post
 const MAX_FAILS_PER_DAY = 3;
@@ -35,6 +36,7 @@ async function log(db, kind, ok, message, topic = null) {
 }
 
 const bangkok = ms => new Date(ms + 7 * 3600e3);
+const dayStartAt = (t, add, minutes) => { const b = bangkok(t); return Date.UTC(b.getUTCFullYear(), b.getUTCMonth(), b.getUTCDate() + add, 0, minutes) - 7 * 3600e3; };
 const msg = e => e instanceof Fail ? e.message : 'ระบบขัดข้อง';
 const list = v => Array.isArray(v) ? v : [];
 
@@ -107,11 +109,21 @@ async function discover(env, deps, now, category = '') {
       && cited.some(n => String(src[n - 1].text).replace(/,/g, '').includes(String(Math.round(x.price_thb)))) ? x.price_thb : null;
     // the link comes from the cited source itself, never from text the model wrote
     const productUrl = cited.map(n => src[n - 1].url).find(isShopeeListing) || null;
+    if (!productUrl && listings.length) continue; // keep to things that can be opened in Shopee
     await db.prepare("INSERT INTO products(name,facts,category,source,demand,product_url,price) VALUES(?,?,?,'autopilot',?,?,?)")
       .bind(name, x.fact.trim().slice(0, 300), normalizeCat(x.category, name), demand, productUrl, price).run();
     added++;
   }
   return { topic, added };
+}
+
+// Pictures for products still waiting for a link. A failure only means no picture.
+async function illustrate(env, deps) {
+  await ensure(env.DB);
+  const need = (await env.DB.prepare(`SELECT * FROM (${WAITING}) w WHERE id NOT IN (SELECT product_id FROM product_images) LIMIT 5`).all()).results;
+  for (const p of need) {
+    try { await makeImage(env, deps.chat, p); } catch (e) { console.error(e); }
+  }
 }
 
 // The model picks from a short list built by the score; anything it returns outside the list is ignored.
@@ -138,6 +150,7 @@ export async function refill(env, deps, { now = Date.now(), force = false, categ
   }
   try {
     const d = await discover(env, deps, now, CATEGORIES.includes(category) && category !== 'อื่นๆ' ? category : '');
+    await illustrate(env, deps).catch(console.error);
     await log(db, 'discover', true, `หาสินค้าใหม่หัวข้อ "${d.topic}" ได้ ${d.added} รายการ`, d.topic);
     return d;
   } catch (e) {
@@ -167,19 +180,25 @@ async function pipeline(env, deps, now, run) {
   run.product_id = picked.p.id;
   const d = await db.prepare('INSERT INTO drafts(product_id,caption,link_id) VALUES(?,?,?) RETURNING id').bind(picked.p.id, picked.text.slice(0, 5000), picked.p.link_id).first();
   run.draft_id = d.id;
-  let image = picked.p.image_url || null;
-  if (!image && env.TAVILY_API_KEY) {
-    try { image = await findImage(env, picked.p.name); } catch (e) { console.error(e); }
+  // the owner's uploaded photo first, then their picture link, otherwise an AI illustration
+  await ensure(db);
+  const own = (await db.prepare('SELECT data FROM product_uploads WHERE product_id=?').bind(picked.p.id).first())?.data;
+  const url = own ? null : picked.p.image_url || null;
+  let data = own || null;
+  if (!own && !url) {
+    try {
+      data = (await db.prepare('SELECT data FROM product_images WHERE product_id=?').bind(picked.p.id).first())?.data || await makeImage(env, deps.chat, picked.p);
+    } catch (e) { console.error(e); }
   }
+  let image = url || data;
   try {
     let r;
-    try { r = await publishFacebook(env, db, d.id, image ? { image_url: image } : {}); }
+    try { r = await publishFacebook(env, db, d.id, url ? { image_url: url } : data ? { image_bytes: bytes(data), note: own ? '' : '(ภาพประกอบสร้างด้วย AI)' } : {}); }
     catch (e) {
       if (!image || !e.rejected) throw e; // a timeout may have posted already: never retry that
       image = null;
       r = await publishFacebook(env, db, d.id, {});
     }
-    if (image) await db.prepare('UPDATE products SET image_url=? WHERE id=?').bind(image, picked.p.id).run();
     return { status: 'posted', post_url: r.post_url, message: `โพสต์ "${picked.p.name}" แล้ว${image ? ' พร้อมรูป' : ' (ไม่มีรูป)'}` };
   } catch (e) {
     await db.prepare('DELETE FROM drafts WHERE id=?').bind(d.id).run();
@@ -192,13 +211,20 @@ async function guarded(env, deps, now, force, manual) {
   const db = env.DB;
   const cfg = await db.prepare('SELECT * FROM autopilot WHERE id=1').first();
   if (!cfg.enabled) return { skipped: 'off' };
-  if (!force && !manual) { const h = bangkok(now).getUTCHours(); if (h < WINDOW[0] || h >= WINDOW[1]) return { skipped: 'outside_hours' }; }
+  await ensure(db);
+  const times = slots(await getSetting(db, 'post_times'));
+  if (!times.length && !force && !manual) { const h = bangkok(now).getUTCHours(); if (h < WINDOW[0] || h >= WINDOW[1]) return { skipped: 'outside_hours' }; }
   const today = (await db.prepare("SELECT date('now','+7 hours') AS d").first()).d;
   const c = await db.prepare("SELECT coalesce(sum(status IN ('posted','drafted')),0) AS ok, coalesce(sum(status='failed'),0) AS bad FROM autopilot_runs WHERE date(created_at,'+7 hours')=?").bind(today).first();
-  if (!manual && c.ok >= cfg.per_day) return { skipped: 'daily_quota_done' };
+  if (!times.length && !manual && c.ok >= cfg.per_day) return { skipped: 'daily_quota_done' };
   if (!manual && c.bad >= MAX_FAILS_PER_DAY) return { skipped: 'too_many_failures_today' };
   const gap = `-${Math.min(4, Math.floor(12 / cfg.per_day))} hours`;
-  if (!manual && await db.prepare("SELECT 1 FROM autopilot_runs WHERE created_at > datetime('now', CASE WHEN status IN ('posted','drafted') THEN ? ELSE '-1 hours' END) LIMIT 1").bind(gap).first()) return { skipped: 'waiting' };
+  if (times.length && !manual) {
+    // one attempt per chosen time, up to an hour late
+    const slot = times.map(m => dayStartAt(now, 0, m)).filter(t => t <= now && now - t < 3600e3).pop();
+    if (!slot || await db.prepare("SELECT 1 FROM autopilot_runs WHERE created_at >= datetime(?,'unixepoch') LIMIT 1").bind(slot / 1000).first()) return { skipped: 'waiting' };
+  }
+  if (!times.length && !manual && await db.prepare("SELECT 1 FROM autopilot_runs WHERE created_at > datetime('now', CASE WHEN status IN ('posted','drafted') THEN ? ELSE '-1 hours' END) LIMIT 1").bind(gap).first()) return { skipped: 'waiting' };
   // we hold the lock, so any row still "running" was cut off
   await db.prepare("UPDATE autopilot_runs SET status='failed', message='ถูกตัดกลางคัน' WHERE status='running'").run();
   // nothing to post, or nowhere to post: wait quietly instead of recording a failure
@@ -242,6 +268,13 @@ async function nextPost(env, cfg, now = Date.now()) {
   const c = await db.prepare("SELECT coalesce(sum(status IN ('posted','drafted')),0) AS ok, coalesce(sum(status='failed'),0) AS bad FROM autopilot_runs WHERE date(created_at,'+7 hours')=?").bind(today).first();
   const utc = v => Date.parse(v.replace(' ', 'T') + 'Z');
   const dayStart = (t, add) => { const b = bangkok(t); return Date.UTC(b.getUTCFullYear(), b.getUTCMonth(), b.getUTCDate() + add, WINDOW[0]) - 7 * 3600e3; };
+  const times = slots(await getSetting(db, 'post_times'));
+  if (times.length) {
+    const last = (await db.prepare('SELECT max(created_at) AS t FROM autopilot_runs').first())?.t;
+    const all = [0, 1, 2].flatMap(day => times.map(m => dayStartAt(now, day, m)));
+    const next = all.find(s => (c.bad < MAX_FAILS_PER_DAY || s >= dayStartAt(now, 1, 0)) && (s > now || (now - s < 3600e3 && !(last && utc(last) >= s))));
+    return { at: new Date(Math.max(next, Math.ceil(now / 900e3) * 900e3)).toISOString(), why: 'ok' };
+  }
   let t = now;
   if (c.bad >= MAX_FAILS_PER_DAY || c.ok >= cfg.per_day) t = dayStart(now, 1);
   else {
@@ -258,17 +291,23 @@ async function nextPost(env, cfg, now = Date.now()) {
 
 export async function overview(env) {
   const db = env.DB, all = async q => (await db.prepare(q).all()).results;
+  await ensure(db);
+  const clearedAt = await getSetting(db, 'results_cleared_at'), clearedLog = Number(await getSetting(db, 'logs_cleared_id')) || 0;
+  const times = (await getSetting(db, 'post_times')).split(',').filter(Boolean);
+  const pictured = new Set((await all('SELECT product_id AS id FROM product_images')).map(r => r.id));
+  const uploaded = new Map((await all('SELECT product_id AS id, length(data) AS v FROM product_uploads')).map(r => [r.id, '/api/img/' + r.id + '?v=' + r.v]));
+  const withPic = p => ({ ...short(p, p), thumb: uploaded.get(p.id) || p.image_url || (pictured.has(p.id) ? '/api/img/' + p.id : null) });
   const cfg = await db.prepare("SELECT enabled, per_day, note, (lock_until IS NOT NULL AND lock_until > datetime('now')) AS busy FROM autopilot WHERE id=1").first();
   return {
     now: Date.now(), next: await nextPost(env, cfg),
     page: fbReady(env) ? { id: String(env.FB_PAGE_ID).trim(), name: env.FB_PAGE_NAME || '' } : null,
     categories: CATEGORIES, enabled: !!cfg.enabled, busy: !!cfg.busy, per_day: cfg.per_day, note: cfg.note,
     ready: { ai: !!env.AI, search: !!env.TAVILY_API_KEY, facebook: fbReady(env) },
-    waiting: (await all(WAITING)).map(p => short(p, p)),
-    queued: (await all(CANDIDATES)).map(p => short(p, p)),
+    times, waiting: (await all(WAITING.replace('product_url,', 'product_url,image_url,'))).map(withPic),
+    queued: (await all(CANDIDATES)).map(withPic),
     published: (await db.prepare("SELECT count(*) AS n FROM drafts WHERE status='published'").first()).n,
-    results: (await all("SELECT d.id, p.name, p.category, p.image_url, d.post_url, d.published_at FROM drafts d JOIN products p ON p.id=d.product_id WHERE d.status='published' ORDER BY d.published_at DESC, d.id DESC LIMIT 30")).map(r => ({ ...r, cat: normalizeCat(r.category, r.name) })),
-    logs: await all('SELECT id,kind,ok,message,created_at FROM service_logs ORDER BY id DESC LIMIT 60')
+    results: (await all("SELECT d.id, p.id AS product_id, p.name, p.category, p.image_url, d.post_url, d.published_at FROM drafts d JOIN products p ON p.id=d.product_id WHERE d.status='published' AND d.published_at > '" + (/^[\d :-]*$/.test(clearedAt) ? clearedAt : '') + "' ORDER BY d.published_at DESC, d.id DESC LIMIT 30")).map(r => ({ ...r, image_url: uploaded.get(r.product_id) || r.image_url || (pictured.has(r.product_id) ? '/api/img/' + r.product_id : null), cat: normalizeCat(r.category, r.name) })),
+    logs: await all('SELECT id,kind,ok,message,created_at FROM service_logs WHERE id > ' + clearedLog + ' ORDER BY id DESC LIMIT 60')
   };
 }
 
@@ -299,6 +338,17 @@ export async function autopilotApi(env, m, id, deps, body) {
     const n = (await body()).per_day;
     if (!Number.isInteger(n) || n < 1 || n > 6) throw new Fail(400, 'โพสต์ต่อวันต้องเป็น 1-6');
     await db.prepare('UPDATE autopilot SET per_day=? WHERE id=1').bind(n).run();
+  } else if (id === 'times') {
+    const times = parseTimes((await body()).times);
+    await ensure(db);
+    await setSetting(db, 'post_times', times);
+  } else if (id === 'clear') {
+    // only hides from the page: history stays, so a product is not posted again too soon
+    const what = (await body()).what;
+    await ensure(db);
+    if (what === 'results') await setSetting(db, 'results_cleared_at', (await db.prepare("SELECT datetime('now') AS t").first()).t);
+    else if (what === 'logs') await setSetting(db, 'logs_cleared_id', (await db.prepare('SELECT coalesce(max(id),0) AS m FROM service_logs').first()).m);
+    else throw new Fail(400, 'ไม่รู้จักรายการนี้');
   } else if (id === 'start') await db.prepare("UPDATE autopilot SET enabled=1, note='', started_at=CURRENT_TIMESTAMP WHERE id=1").run();
   else if (id === 'stop') await db.prepare('UPDATE autopilot SET enabled=0 WHERE id=1').run();
   else return null;

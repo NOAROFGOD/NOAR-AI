@@ -368,7 +368,7 @@ test('autopilot: suggests only cited products, then posts after the owner adds a
   assert.deepEqual(found.waiting.map(p => p.name), ['พัดลมพกพา Mini Fan']);
   const id = found.waiting[0].id;
   assert.equal((await call(e, 'autopilot/link', 'POST', { product_id: id, url: 'javascript:1' })).status, 400);
-  const queued = await (await call(e, 'autopilot/link', 'POST', { product_id: id, url: 'https://s.example/fan' })).json();
+  const queued = await (await call(e, 'autopilot/link', 'POST', { product_id: id, url: 'https://s.example/fan', image_url: 'https://img.example/fan.jpg' })).json();
   assert.deepEqual([queued.waiting.length, queued.queued.length, w.fb], [0, 1, 0]);
   assert.equal((await tick(e, { ...fakeDeps }, { now: noon })).status, 'posted');
   assert.ok(w.urls[0].endsWith('/photos'));
@@ -387,9 +387,9 @@ test('autopilot: a suggestion points to the exact Shopee listing it cited, never
       { name: 'บทความเฉยๆ', fact: 'x', demand: 3, price_thb: 777, sources: [2] }] }) });
   const e = pilotEnv();
   const found = await (await call(e, 'autopilot/find', 'POST', {})).json();
-  assert.deepEqual(found.waiting.map(p => [p.name, p.product_url]).reverse(), [['พัดลมพกพา Mini Fan', listing], ['บทความเฉยๆ', null]]);
-  const [a, b] = found.waiting.slice().reverse();
-  assert.deepEqual([a.price, a.demand, a.level, a.thin, b.price], [1199, 4, 'mid', true, null]);
+  assert.deepEqual(found.waiting.map(p => [p.name, p.product_url]).reverse(), [['พัดลมพกพา Mini Fan', listing]]);
+  const [a] = found.waiting;
+  assert.deepEqual([a.price, a.demand, a.level, a.thin], [1199, 4, 'mid', true]);
 });
 
 test('autopilot: categories are a fixed list, old free text is mapped, and a chosen category sets the search topic', async t => {
@@ -434,9 +434,10 @@ test('Facebook: a token with stray characters is cleaned or refused before any r
 test('autopilot: a rejected picture falls back to a text post', async t => {
   const w = mockWorld(t, { images: ['https://img.example/x.jpg'], photoFail: true }); const e = pilotEnv();
   await add(e);
+  await e.DB.prepare("UPDATE products SET image_url='https://img.example/x.jpg'").run();
   assert.equal((await tick(e, fakeDeps, { now: noon })).status, 'posted');
   assert.deepEqual(w.urls.map(u => u.split('/').pop()), ['photos', 'feed']);
-  assert.equal((await pilot(e)).results[0].image_url, null);
+  assert.equal((await pilot(e)).results[0].image_url, 'https://img.example/x.jpg'); // the owner's link stays on the product
 });
 
 test('autopilot: skipped products leave the queue and are not suggested again', async t => {
@@ -510,7 +511,7 @@ test('facebook settings: checks the page, then is used', async t => {
   const e = env({ FB_API_VERSION: 'v1' });
   t.mock.method(globalThis, 'fetch', async () => Response.json({ id: '55', name: 'P' }));
   const save = b => call(e, 'facebook', 'POST', { page_id: '55', page_token: 'abc', ...b });
-  assert.equal((await save({ page_id: '56' })).status, 400);
+  assert.equal((await save({ page_id: 'abc' })).status, 400);
   assert.equal((await save({})).status, 200);
   const o = await (await call(e, 'autopilot')).json();
   assert.equal(o.ready.facebook, true);
@@ -533,4 +534,37 @@ test('facebook settings: page name is remembered, logout wins over configured va
   assert.deepEqual(await page(), { id: '55', name: 'P' });
   assert.equal((await call(e, 'facebook/logout', 'POST', {})).status, 200);
   assert.equal(await page(), null);
+});
+
+test('AI picture is shown and uploaded; posting times, and clearing the lists', async t => {
+  const e = pilotEnv();
+  e.AI = { run: async () => ({ image: btoa('jpg') }) };
+  let body;
+  t.mock.method(globalThis, 'fetch', async (_u, init) => { body = init.body; return Response.json({ id: '1_2' }); });
+  await add(e);
+  const post = async (path, b) => (await call(e, 'autopilot/' + path, 'POST', b)).json();
+  assert.equal((await call(e, 'autopilot/times', 'POST', { times: '9:07' })).status, 400);
+  assert.deepEqual((await post('times', { times: '19.00, 9:00' })).times, ['09:00', '19:00']);
+  assert.equal((await tick(e, fakeDeps, { now: noon })).skipped, 'waiting'); // 12:00 is not a chosen time
+  await post('times', { times: '12:00' });
+  assert.equal((await tick(e, fakeDeps, { now: noon })).status, 'posted');
+  assert.ok(body instanceof FormData && body.get('caption').includes('AI'));
+  let s = await pilot(e);
+  assert.equal((await call(e, s.results[0].image_url.slice(5))).headers.get('content-type'), 'image/jpeg');
+  await post('clear', { what: 'results' });
+  s = await post('clear', { what: 'logs' });
+  assert.deepEqual([s.results.length, s.logs.length, s.published], [0, 0, 1]);
+});
+
+test('uploaded photo is posted instead of an AI picture, without the AI label', async t => {
+  const e = pilotEnv();
+  let body;
+  t.mock.method(globalThis, 'fetch', async (_u, init) => { body = init.body; return Response.json({ id: '1_2' }); });
+  await add(e);
+  const up = data => call(e, 'upload/1', 'POST', { data });
+  assert.equal((await up('abc')).status, 400);
+  assert.equal((await up('/9j/' + 'A'.repeat(20000))).status, 200);
+  assert.equal((await tick(e, fakeDeps, { now: noon })).status, 'posted');
+  assert.equal(body.get('source').type, 'image/jpeg');
+  assert.ok(!body.get('caption').includes('AI'));
 });

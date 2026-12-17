@@ -41,6 +41,29 @@ function chips(p, parent) {
   if (p.level) add(p.level === 'high' ? 'โอกาสทำกำไรสูง' : p.level === 'mid' ? 'โอกาสทำกำไรกลาง' : 'โอกาสทำกำไรต่ำ', p.level, 'ประเมินจากข้อมูลที่มี ไม่ใช่ตัวเลขรับประกัน');
   if (p.thin) add('ข้อมูลยังน้อย เช็คราคาเองก่อน', 'thin');
 }
+function thumb(p, parent) {
+  if (!p.thumb) return;
+  const i = el('img', '', parent, 'thumb'); i.src = p.thumb; i.alt = ''; i.loading = 'lazy'; i.referrerPolicy = 'no-referrer';
+}
+// shrink to a JPEG of at most 1080px, then upload
+function uploader(p, parent) {
+  const input = el('input', '', parent); input.type = 'file'; input.accept = 'image/*'; input.hidden = true;
+  const b = el('button', 'แนบรูป', parent, 'quiet');
+  b.onclick = () => input.click();
+  input.onchange = () => act(b, async () => {
+    const img = await createImageBitmap(input.files[0]);
+    const scale = Math.min(1, 1080 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    await api('upload/' + p.id, { data: c.toDataURL('image/jpeg', 0.85).split(',')[1] });
+    input.value = '';
+    b.blur();
+    await refresh(true);
+    say('แนบรูปแล้ว');
+  });
+}
 const shown = list => filter ? list.filter(p => p.cat === filter) : list;
 function renderFilters() {
   const box = $('filters');
@@ -57,12 +80,14 @@ function renderWaiting() {
   list.replaceChildren();
   for (const p of shown(data.waiting)) {
     const li = el('li', '', list, 'ask');
+    thumb(p, li);
     el('strong', p.name, li);
     chips(p, li);
     if (p.facts) el('small', p.facts, li);
     const tools = el('div', '', li, 'actions');
     if (p.product_url) link('เปิดสินค้านี้ใน Shopee', p.product_url, tools);
     else link('ค้นใน Shopee', 'https://shopee.co.th/search?keyword=' + encodeURIComponent(p.name), tools);
+    uploader(p, tools);
     const copy = el('button', 'คัดลอกชื่อ', tools, 'quiet');
     copy.onclick = () => act(copy, async () => { await navigator.clipboard.writeText(p.name); say('คัดลอกแล้ว'); });
     const field = (key, label) => {
@@ -102,7 +127,7 @@ function render(force) {
   if (force || !$('waiting').contains(document.activeElement)) renderWaiting();
 
   $('queued').replaceChildren();
-  for (const p of shown(data.queued)) { const li = el('li', '', $('queued')); el('strong', p.name, li); chips(p, li); }
+  for (const p of shown(data.queued)) { const li = el('li', '', $('queued')); thumb(p, li); el('strong', p.name, li); chips(p, li); uploader(p, el('div', '', li, 'actions')); }
   $('queued-title').hidden = !shown(data.queued).length;
 
   $('results').replaceChildren();
@@ -121,6 +146,8 @@ function render(force) {
   if (data.note) el('small', data.note, $('state'));
   $('toggle').textContent = data.enabled ? 'หยุดระบบ' : 'เปิดระบบ';
   $('perday').value = data.per_day;
+  $('perday').disabled = data.times.length > 0;
+  if (document.activeElement !== $('times')) $('times').value = data.times.join(', ');
   $('fb-on').hidden = !data.page;
   $('fb-off').hidden = !!data.page;
   if (data.page) {
@@ -192,6 +219,11 @@ $('fb-out').onclick = () => act($('fb-out'), async () => {
   await refresh(true);
   say('ออกจากระบบเพจแล้ว');
 });
+$('times-save').onclick = () => act($('times-save'), () => send('times', { times: $('times').value }, 'บันทึกเวลาแล้ว'));
+for (const what of ['results', 'logs']) {
+  const b = $('clear-' + what);
+  b.onclick = () => act(b, async () => { if (confirm('เคลียร์รายการนี้จากหน้าเว็บ?')) await send('clear', { what }, 'เคลียร์แล้ว'); });
+}
 addEventListener('hashchange', route);
 route();
 setInterval(() => { if (!$('app').hidden && !document.hidden) refresh().catch(() => {}); }, 30000);

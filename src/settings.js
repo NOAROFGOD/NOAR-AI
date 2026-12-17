@@ -12,18 +12,28 @@ export async function withFb(env) {
 export async function saveFb(env, body) {
   const db = env.DB, b = await body();
   const pageId = String(b.page_id || '').trim(), token = String(b.page_token || '').trim();
-  if (!/^\d{1,30}$/.test(pageId)) throw new Fail(400, 'Page ID ต้องเป็นตัวเลขล้วน');
+  if (pageId && !/^\d{1,30}$/.test(pageId)) throw new Fail(400, 'Page ID ต้องเป็นตัวเลขล้วน');
   if (!/^[\x21-\x7E]{1,1000}$/.test(token)) throw new Fail(400, 'Page Token มีช่องว่างหรือตัวอักษรที่ใช้ไม่ได้');
-  let res, data;
-  try {
-    res = await fetch(`https://graph.facebook.com/${env.FB_API_VERSION}/me?fields=id,name`,
-      { headers: { authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(15000) });
-    data = await res.json();
-  } catch (e) { console.error(e); throw new Fail(502, 'ติดต่อ Facebook ไม่ได้ ยังไม่ได้บันทึก'); }
-  if (!res.ok || !data.id) throw new Fail(400, 'Facebook ไม่รับ Token นี้: ' + String(data.error?.message || res.status).slice(0, 120));
-  if (data.id !== pageId) throw new Fail(400, `Token นี้เป็นของ "${String(data.name).slice(0, 60)}" (ID ${data.id}) ไม่ตรงกับ Page ID ที่ใส่`);
-  await store(db, pageId, token, String(data.name || '').slice(0, 100));
-  return { ok: true, page_name: data.name };
+  const graph = async path => {
+    try {
+      const res = await fetch(`https://graph.facebook.com/${env.FB_API_VERSION}/${path}`,
+        { headers: { authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(15000) });
+      return await res.json();
+    } catch (e) { console.error(e); throw new Fail(502, 'ติดต่อ Facebook ไม่ได้ ยังไม่ได้บันทึก'); }
+  };
+  // a user token lists its pages; then use that page's own token
+  const pages = (await graph('me/accounts?fields=id,name,access_token&limit=100')).data || [];
+  let page = pages.find(p => p.id === pageId) || (pages.length === 1 ? pages[0] : null);
+  if (!page && pages.length) throw new Fail(400, 'เลือกเพจโดยใส่ Page ID: ' + pages.slice(0, 8).map(p => `${p.name} = ${p.id}`).join(', '));
+  if (!page) {
+    // only a Page has "category", so a personal profile is refused here
+    const me = await graph('me?fields=id,name,category');
+    if (!me.id) throw new Fail(400, 'Token นี้ไม่ใช่ของเพจ: ' + String(me.error?.message || '').slice(0, 120));
+    page = { ...me, access_token: token };
+  }
+  const name = String(page.name || '').slice(0, 100);
+  await store(db, page.id, page.access_token, name);
+  return { ok: true, page_name: name };
 }
 
 async function store(db, pageId, token, name) {
