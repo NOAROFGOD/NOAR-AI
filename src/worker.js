@@ -1,6 +1,7 @@
 import { search, extract } from './search.js';
 import { studio } from './studio.js';
 import { auto, runDue } from './auto.js';
+import { autopilotApi, tick, refill } from './autopilot.js';
 import { posts, publishFacebook } from './posts.js';
 import { fbReady } from './facebook.js';
 import { checkClaims } from './claims.js';
@@ -165,7 +166,10 @@ async function agent(env, topic) {
 }
 
 const TABLES = ['products', 'drafts', 'ai_usage', 'research_results', 'analyses', 'price_history', 'contents', 'content_templates',
-  'image_designs', 'affiliate_links', 'jobs', 'job_logs', 'reports', 'rate_limits', 'audit_logs'];
+  'image_designs', 'affiliate_links', 'jobs', 'job_logs', 'reports', 'rate_limits', 'audit_logs', 'autopilot', 'autopilot_runs', 'service_logs'];
+
+// what the autopilot needs from this file (kept here to avoid a circular import)
+const PILOT = { chat, caption, research, readPages };
 
 // Reports configuration only (true/false), never secret values, and calls no paid API.
 async function health(env) {
@@ -243,6 +247,10 @@ async function route(req, env) {
     const out = await studio(env, chat, m, res, id, action, body);
     if (out) return json(...out);
   }
+  if (res === 'autopilot') {
+    const out = await autopilotApi(env, m, id, PILOT, body);
+    if (out) return json(...out);
+  }
   const out = await posts(db, m, res, id, action, body, env) || await auto(db, m, res, id, action, body);
   if (out) return json(...out);
   if (res === 'audit' && m === 'GET') return json((await db.prepare('SELECT * FROM audit_logs ORDER BY id DESC LIMIT 50').all()).results);
@@ -253,6 +261,8 @@ export default {
   async scheduled(event, env) {
     await cleanup(env.DB);
     await runDue(env.DB, q => research(env, q));
+    if ((await env.DB.prepare('SELECT enabled FROM autopilot WHERE id=1').first())?.enabled) await refill(env, PILOT).catch(console.error);
+    await tick(env, PILOT).catch(console.error);
   },
   async fetch(req, env) {
     try {

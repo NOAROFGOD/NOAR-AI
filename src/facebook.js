@@ -15,6 +15,10 @@ export async function postToFacebook(env, { text, imageUrl }) {
     data = await res.json();
   } catch (e) { console.error(e); }
   const id = data.post_id || data.id;
-  if (!res?.ok || !id) throw new Fail(502, `โพสต์ Facebook ไม่สำเร็จ (สถานะ ${res?.status ?? 'timeout'}${data.error?.code ? ', รหัส ' + data.error.code : ''}) ตรวจสิทธิ์และ Token ของเพจ`);
+  if (!res?.ok || !id) {
+    const e = new Fail(502, `โพสต์ Facebook ไม่สำเร็จ (สถานะ ${res?.status ?? 'timeout'}${data.error?.code ? ', รหัส ' + data.error.code : ''}) ตรวจสิทธิ์และ Token ของเพจ`);
+    e.rejected = !!res && res.status >= 400 && res.status < 500; // definitely not posted
+    throw e;
+  }
   return { id, url: 'https://www.facebook.com/' + id };
 }

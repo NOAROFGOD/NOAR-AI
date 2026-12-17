@@ -7,6 +7,7 @@ Cloudflare Worker ตัวเดียว: เสิร์ฟ `public/` แล�
 | src/search.js | Adapter ของ Tavily |
 | src/studio.js, claims.js | คอนเทนต์ ภาพ และตรวจคำกล่าวอ้าง |
 | src/posts.js | ลิงก์ Affiliate และโพสต์ (โพสต์เอง) |
+| src/autopilot.js | ปุ่มเริ่มระบบ: เลือกสินค้า เขียน ตรวจ โพสต์ ตามจำนวนต่อวัน |
 | src/auto.js | งานตามเวลา รายงาน สถิติ |
 | src/guard.js, fail.js | Rate limit, ขนาด body, headers, audit, error |
 

@@ -336,3 +336,130 @@ test('facebook: autopost previews first, blocks risky text, posts only with conf
   assert.equal(fb, 1);
   assert.equal((await call({ ...e, FB_PAGE_TOKEN: '' }, 'drafts/1/facebook', 'POST', { confirm: true })).status, 503);
 });
+
+// ---- Phase 17: one-button autopilot ----
+import { tick, score, refill } from '../src/autopilot.js';
+
+const aiReply = (content) => Response.json({ choices: [{ message: { content } }] });
+// mocks Workers AI (through the test bridge), Tavily and the Facebook Graph API; `st` lets a test change replies
+function mockWorld(t, st = {}) {
+  st.fb = 0; st.ai = []; st.urls = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    const u = String(url);
+    if (u.startsWith('https://graph.facebook.com/')) { st.fb++; st.urls.push(u); if (st.photoFail && u.endsWith('/photos')) return new Response('{}', { status: 400 }); return st.fbFail ? new Response('{}', { status: 400 }) : Response.json({ id: '1_' + st.fb }); }
+    if (u === 'https://api.tavily.com/search') return Response.json({ images: st.images ?? [], results: [{ url: 'https://blog.example/top', title: 'สินค้าขายดี', content: 'พัดลมพกพา Mini Fan ได้รับความนิยมมาก' }] });
+    if (u === 'https://api.tavily.com/extract') return Response.json({ results: [] });
+    const sys = JSON.parse(init.body).messages[0].content; st.ai.push(sys.slice(0, 12));
+    if (sys.includes('สกัดรายชื่อ')) return aiReply(st.extract ?? JSON.stringify({ products: [
+      { name: 'พัดลมพกพา Mini Fan', category: 'ของใช้', fact: 'เว็บบล็อกระบุว่าได้รับความนิยมมาก', demand: 4, sources: [1] },
+      { name: 'สินค้าไม่มีแหล่งอ้างอิง', fact: 'x', sources: [9] }] }));
+    if (sys.includes('เลือกสินค้า')) return aiReply(st.choose ?? JSON.stringify({ product_id: 999, reason: 'ผิด id' }));
+    return aiReply(st.caption ?? 'สินค้าน่าสนใจ ลิงก์ Affiliate');
+  });
+  return st;
+}
+const pilotEnv = extra => env({ DEEPSEEK_API_KEY: 'k', TAVILY_API_KEY: 'k', FB_PAGE_ID: '1', FB_PAGE_TOKEN: 'tok', FB_API_VERSION: 'v1', ...extra });
+const pilot = async e => (await call(e, 'autopilot')).json();
+const age = (e, hours) => e.DB.prepare("UPDATE autopilot_runs SET created_at=datetime('now', ?)").bind(`-${hours} hours`).run();
+
+const fakeDeps = { chat: async () => 'x', caption: async (_e, p) => 'สินค้าน่าสนใจ ' + p.affiliate_url, research: async () => [], readPages: async () => ({}) };
+const noon = Date.parse('2026-12-17T05:00:00Z');
+const add = (e, n = 1) => call(e, 'products', 'POST', { name: 'p' + n, price: 100, facts: 'x', affiliate_url: 'https://s.example/' + n });
+
+test('autopilot: on by default, but does nothing without a link', async t => {
+  const w = mockWorld(t); const e = pilotEnv();
+  await worker.scheduled({}, e);
+  const s = await pilot(e);
+  assert.deepEqual([s.enabled, s.waiting.length, s.results.length, w.fb], [true, 1, 0, 0]);
+  assert.equal((await tick(e, fakeDeps, { now: noon })).skipped, 'waiting_link');
+  assert.equal((await e.DB.prepare('SELECT count(*) AS n FROM autopilot_runs').first()).n, 0);
+});
+
+test('autopilot: suggests only cited products, then posts after the owner adds a link', async t => {
+  const w = mockWorld(t, { images: ['https://img.example/fan.jpg'] }); const e = pilotEnv();
+  const found = await (await call(e, 'autopilot/find', 'POST', {})).json();
+  assert.deepEqual(found.waiting.map(p => p.name), ['พัดลมพกพา Mini Fan']);
+  const id = found.waiting[0].id;
+  assert.equal((await call(e, 'autopilot/link', 'POST', { product_id: id, url: 'javascript:1' })).status, 400);
+  const queued = await (await call(e, 'autopilot/link', 'POST', { product_id: id, url: 'https://s.example/fan' })).json();
+  assert.deepEqual([queued.waiting.length, queued.queued.length, w.fb], [0, 1, 0]);
+  assert.equal((await tick(e, { ...fakeDeps }, { now: noon })).status, 'posted');
+  assert.ok(w.urls[0].endsWith('/photos'));
+  const s = await pilot(e);
+  assert.deepEqual([s.results[0].name, s.results[0].image_url], ['พัดลมพกพา Mini Fan', 'https://img.example/fan.jpg']);
+});
+
+test('autopilot: a rejected picture falls back to a text post', async t => {
+  const w = mockWorld(t, { images: ['https://img.example/x.jpg'], photoFail: true }); const e = pilotEnv();
+  await add(e);
+  assert.equal((await tick(e, fakeDeps, { now: noon })).status, 'posted');
+  assert.deepEqual(w.urls.map(u => u.split('/').pop()), ['photos', 'feed']);
+  assert.equal((await pilot(e)).results[0].image_url, null);
+});
+
+test('autopilot: skipped products leave the queue and are not suggested again', async t => {
+  mockWorld(t); const e = pilotEnv();
+  await refill(e, { ...fakeDeps, research: async () => {} }, { force: true });
+  await e.DB.prepare("INSERT INTO products(name,facts) VALUES('z','x')").run();
+  const s = await (await call(e, 'autopilot/skip', 'POST', { product_id: 1 })).json();
+  assert.equal(s.waiting.length, 0);
+  assert.equal(s.logs[0].kind, 'discover');
+});
+
+test('autopilot: risky caption or Facebook failure posts nothing and leaves no draft', async t => {
+  const w = mockWorld(t, { fbFail: true }); const e = pilotEnv();
+  await add(e);
+  assert.equal((await tick(e, fakeDeps, { now: noon })).status, 'failed');
+  await e.DB.prepare('DELETE FROM autopilot_runs').run();
+  const before = w.fb;
+  const r = await tick(e, { ...fakeDeps, caption: async () => 'ใช้แล้วดีมาก ลด 50%' }, { now: noon });
+  assert.match(r.message, /ไม่ผ่านการตรวจ/);
+  assert.equal(w.fb, before);
+  assert.equal((await (await call(e, 'drafts')).json()).length, 0);
+});
+
+test('autopilot: without Facebook the link stays queued', async t => {
+  mockWorld(t); const e = pilotEnv({ FB_PAGE_TOKEN: '' });
+  await add(e);
+  assert.equal((await tick(e, fakeDeps, { now: noon })).skipped, 'no_facebook');
+  assert.equal((await pilot(e)).queued.length, 1);
+});
+
+test('autopilot: daily cap, cooldown, hours window, stop, per-day setting', async t => {
+  mockWorld(t); const e = pilotEnv();
+  for (const n of [1, 2, 3]) await add(e, n);
+  assert.equal((await tick(e, fakeDeps, { now: Date.parse('2026-12-17T20:00:00Z') })).skipped, 'outside_hours');
+  assert.equal((await tick(e, fakeDeps, { now: noon })).status, 'posted');
+  assert.equal((await tick(e, fakeDeps, { now: noon })).skipped, 'waiting');
+  await age(e, 5);
+  assert.equal((await tick(e, fakeDeps, { force: true })).status, 'posted');
+  await age(e, 5);
+  assert.equal((await tick(e, fakeDeps, { force: true })).skipped, 'daily_quota_done');
+  assert.equal((await call(e, 'autopilot/config', 'POST', { per_day: 99 })).status, 400);
+  assert.equal((await call(e, 'autopilot/config', 'POST', { per_day: 3 })).status, 200);
+  await call(e, 'autopilot/stop', 'POST', {});
+  assert.equal((await tick(e, fakeDeps)).skipped, 'off');
+});
+
+test('autopilot: two overlapping runs do not double post; 6 failures in a row pause it', async t => {
+  const w = mockWorld(t); const e = pilotEnv();
+  await call(e, 'products', 'POST', { name: 'a', price: 100, facts: 'x', affiliate_url: 'https://s.example/1' });
+  const deps = { chat: async () => 'x', caption: async (_e, p) => 'สินค้าน่าสนใจ ' + p.affiliate_url, research: async () => [], readPages: async () => ({}) };
+  await e.DB.prepare('UPDATE autopilot SET enabled=1 WHERE id=1').run();
+  const out = await Promise.all([tick(e, deps, { force: true }), tick(e, deps, { force: true })]);
+  assert.equal(out.filter(o => o.ran).length, 1);
+  assert.equal(w.fb, 1);
+  const bad = { ...deps, caption: async () => { throw new Error('down'); } };
+  await e.DB.prepare('DELETE FROM autopilot_runs').run();
+  await e.DB.prepare("DELETE FROM drafts").run();
+  for (let i = 0; i < 6; i++) { await e.DB.prepare('UPDATE autopilot SET enabled=1 WHERE id=1').run(); await e.DB.prepare("UPDATE autopilot_runs SET created_at=datetime('now','-2 days')").run(); await tick(e, bad, { force: true }); }
+  const s = await pilot(e);
+  assert.equal(s.enabled, false);
+  assert.match(s.note, /หยุดอัตโนมัติ/);
+});
+
+test('autopilot: score uses only known numbers', () => {
+  assert.ok(score({ price: 1000, commission_rate: 10, sales: 5000, rating: 4.8 }) > score({ price: 100, commission_rate: 1, sales: 5 }));
+  assert.ok(Number.isFinite(score({})));
+  assert.ok(score({ last_price: 90, prev_price: 100 }) > score({ last_price: 100, prev_price: 90 }));
+});

@@ -1,3 +1,3 @@
 {"name":"noar-affiliate-ai","private":true,"type":"module",
-"scripts":{"dev":"wrangler dev","test":"node --experimental-sqlite --test","db:local":"wrangler d1 migrations apply noar --local","db:remote":"wrangler d1 migrations apply noar --remote","preflight":"node scripts/preflight.mjs","deploy":"npm test && npm run preflight && wrangler deploy","smoke":"node scripts/smoke.mjs"},
+"scripts":{"dev":"wrangler dev","test":"node --experimental-sqlite --test","db:local":"wrangler d1 migrations apply noar_storage_ai --local","db:remote":"wrangler d1 migrations apply noar_storage_ai --remote","preflight":"node scripts/preflight.mjs","deploy":"npm test && npm run preflight && wrangler deploy","smoke":"node scripts/smoke.mjs"},
 "devDependencies":{"wrangler":"^4"}}

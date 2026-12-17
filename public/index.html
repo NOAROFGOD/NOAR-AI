@@ -1,196 +1,63 @@
-<!doctype html><html lang="th"><meta charset="utf-8">
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>NOAR Affiliate AI</title>
-<style>
-:root{color-scheme:dark;--bg:#080e1f;--side:#0c1429;--card:#111a35;--card2:#16224a;--line:#22305f;--ink:#eef1ff;--mute:#9aa7d3;--blue:#3d7bff;--vio:#7c5cff;--r:14px}
-*{box-sizing:border-box}html{scroll-behavior:smooth}
-body{margin:0;background:radial-gradient(900px 500px at 85% -10%,#1a2a66 0,transparent 60%),var(--bg);color:var(--ink);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
-h1,h2,h3{margin:0;line-height:1.3}h3{font-size:16px}a{color:#9dbcff}small{color:var(--mute);display:block}p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
-input,textarea,select,button{font:inherit;color:var(--ink);width:100%;min-height:42px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:#0a1330;outline:none}
-input:focus,textarea:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px #3d7bff33}
-input[type=checkbox]{width:18px;min-height:18px;accent-color:var(--blue)}input[type=color]{padding:3px;height:42px}input[type=file]{padding:7px}
-textarea{resize:vertical;min-height:90px}
-button{width:auto;cursor:pointer;border:0;font-weight:600;background:linear-gradient(135deg,var(--blue),var(--vio));box-shadow:0 4px 14px #3d7bff40;transition:.15s}
-button:hover{filter:brightness(1.12);transform:translateY(-1px)}button:disabled{opacity:.5;cursor:wait;transform:none}
-button.ghost{background:#16224a;border:1px solid var(--line);box-shadow:none;color:#cdd8ff}
-button.danger{background:#2a1424;border:1px solid #5a2336;color:#ff9aa9;box-shadow:none}
-#app{display:grid;grid-template-columns:250px 1fr;min-height:100vh}
-#side{position:sticky;top:0;height:100vh;overflow:auto;background:var(--side);border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:4px}
-.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 14px;font-weight:800;font-size:18px}
-.brand i{font-style:normal;display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,var(--blue),var(--vio));font-size:20px}
-.brand small{font-weight:400;font-size:12px}
-.grp{font-size:11px;letter-spacing:.08em;color:#6c7ab0;padding:14px 10px 4px}
-#side a.nav{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:10px;color:#b6c2ee;text-decoration:none;font-weight:500}
-#side a.nav b{font-weight:400;width:22px;text-align:center}
-#side a.nav:hover{background:#15204a;color:#fff}#side a.nav.on{background:linear-gradient(135deg,#3d7bff30,#7c5cff30);color:#fff;box-shadow:inset 3px 0 0 var(--blue)}
-.foot{margin-top:auto;padding:12px 10px;color:#6c7ab0;font-size:12px}
-#col{min-width:0}
-#top{position:sticky;top:0;z-index:5;padding:16px 32px;background:#080e1fd9;backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-#top h1{font-size:22px}
-main{padding:28px 32px 60px;max-width:1180px}
-.view{display:none;animation:in .25s}.view.on{display:block}@keyframes in{from{opacity:0;transform:translateY(6px)}}
-.card,article,details{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin:0 0 16px}
-details>summary{cursor:pointer;font-weight:600;list-style:none;display:flex;align-items:center;gap:8px}details>summary::before{content:"›";color:var(--blue);font-size:20px;transition:.15s}details[open]>summary::before{transform:rotate(90deg)}
-details[open]>summary{margin-bottom:12px}details details,article details{background:var(--card2)}
-.card>h2{font-size:17px;margin-bottom:12px}
-.hero{background:linear-gradient(135deg,#1d3a8a,#4b2fb8);border:0;padding:26px}.hero h2{font-size:24px;margin:0}.hero p{color:#d7defc;margin-top:6px}
-.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:10px}
-.fgrid>label,.fgrid>*:is(textarea){color:var(--mute)}.fgrid>textarea,.fgrid>small{grid-column:1/-1}
-details>form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}details>form>textarea,details>form>button{grid-column:1/-1}details>form>button{justify-self:start}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.row label{display:flex;gap:8px;align-items:center;color:var(--mute);margin-right:auto}
-.card>input+.row{margin-top:12px}
-.quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
-.quick a{display:block;text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;transition:.15s}
-.quick a:hover{border-color:var(--blue);transform:translateY(-2px)}.quick b{display:block;font-size:24px}.quick span{color:var(--mute);font-size:13px}
-#stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
-#stats>*{grid-column:1/-1}#stats>.tile,#stats>label,#stats>select{grid-column:auto}#stats>select{align-self:end}
-.tile{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column}
-.tile b{font-size:26px;background:linear-gradient(135deg,#8fb2ff,#b7a4ff);-webkit-background-clip:text;color:transparent}.tile span{color:var(--mute);font-size:13px}
-#stats>p{background:var(--card2);border-radius:10px;padding:10px 14px}
-#stats label{display:flex;flex-direction:column;gap:4px;color:var(--mute);font-size:13px}#stats button{justify-self:start}
-#products,#c-results,#designs,#library{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px;align-items:start}
-#drafts{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px;align-items:start}#analyses,#research,#jobs{display:grid;gap:12px}
-#products>small,#drafts>small,#library>small,#designs>small{grid-column:1/-1}
-article{display:flex;flex-wrap:wrap;gap:8px;margin:0;transition:.15s}article:hover{border-color:#34478a}
-article>h3,article>p,article>small,article>textarea,article>details,article>div{flex:1 1 100%}
-article>input,article>select{flex:1 1 130px;width:auto}article>button{flex:1 1 auto}article>p{color:#c9d3f6;font-size:14px}
-#jobs>article{margin:0}#jobs>input,#jobs>select{margin:0}#jobs>button{justify-self:start}#jobs>div small{padding:6px 0;border-bottom:1px solid var(--line)}
-#links{display:grid;gap:10px;max-width:560px}#links>article{margin:0}
-#msg{position:fixed;right:24px;bottom:24px;z-index:20;max-width:min(420px,calc(100vw - 32px));background:#0f1c44;border:1px solid var(--blue);border-radius:12px;padding:12px 16px;box-shadow:0 10px 30px #0008}
-#msg:empty{display:none}
-.split{display:grid;grid-template-columns:minmax(0,420px) 1fr;gap:16px;align-items:start}.split .fgrid{grid-template-columns:1fr 1fr}
-#i-canvas{width:100%;max-height:68vh;object-fit:contain;background:repeating-conic-gradient(#0d1633 0 25%,#111c3d 0 50%) 0 0/20px 20px;border-radius:12px;border:1px solid var(--line)}
-#gate{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:radial-gradient(700px 400px at 50% 0,#22389a66,transparent),var(--bg);padding:20px}
-body.in #gate{display:none}
-.login{width:min(400px,100%);text-align:center;padding:32px}.login .brand{justify-content:center;font-size:24px;padding-bottom:6px}.login p{color:var(--mute);margin-bottom:18px}.login button{width:100%;margin-top:10px}
-@media(max-width:900px){
-#app{display:block}
-#side{position:fixed;inset:auto 0 0 0;height:auto;z-index:15;flex-direction:row;gap:2px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));overflow-x:auto;border-right:0;border-top:1px solid var(--line)}
-.brand,.grp,.foot{display:none}
-#side a.nav{flex:0 0 auto;flex-direction:column;gap:0;padding:6px 12px;font-size:11px;min-width:66px;text-align:center}#side a.nav b{font-size:19px}#side a.nav.on{box-shadow:inset 0 3px 0 var(--blue)}
-#top{padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top))}#top h1{font-size:18px}
-main{padding:16px 14px 96px}#msg{bottom:84px;right:12px}
-.split{grid-template-columns:1fr}.hero h2{font-size:20px}#drafts{grid-template-columns:1fr}
-}
-details>button,details>input,details>textarea{display:block;margin:0 0 10px}details>small{margin-bottom:10px}
-article>input{flex:1 1 90px;min-width:0}
-</style>
+<title>NOAR Affiliate</title>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="style.css" rel="stylesheet">
+</head>
 <body>
-<div id="gate"><div class="card login"><div class="brand"><i>🛒</i>NOAR</div><p>Affiliate AI · ระบบผู้ดูแล</p>
-<input id="token" type="password" placeholder="รหัสผู้ดูแล" aria-label="รหัสผู้ดูแล"><button id="load">เข้าใช้งาน</button></div></div>
-<div id="app"><aside id="side"><div class="brand"><i>🛒</i><div>NOAR<small>Affiliate AI</small></div></div><div class="grp">ภาพรวม</div><a class="nav" href="#home"><b>🏠</b>แดชบอร์ด</a><div class="grp">ค้นหา</div><a class="nav" href="#research"><b>🔎</b>ค้นคว้าตลาด</a><a class="nav" href="#jobs"><b>⏱</b>งานอัตโนมัติ</a><div class="grp">ขาย</div><a class="nav" href="#products"><b>📦</b>สินค้า</a><a class="nav" href="#links"><b>🔗</b>ลิงก์ Affiliate</a><a class="nav" href="#posts"><b>📣</b>โพสต์</a><div class="grp">สร้างสรรค์</div><a class="nav" href="#content"><b>✍️</b>Content Studio</a><a class="nav" href="#image"><b>🖼</b>Image Studio</a>
-<div class="foot">ข้อมูลทั้งหมดยังไม่ยืนยัน ตรวจก่อนโพสต์ทุกครั้ง</div></aside>
-<div id="col"><header id="top"><div><h1 id="title">แดชบอร์ด</h1><small id="sub"></small></div></header>
-<div id="msg" role="status"></div><main>
-<section class="view" id="v-home" data-t="แดชบอร์ด" data-s="สรุปการทำงานและรายงานรายได้">
-<div class="card hero"><h2>สวัสดี 👋 พร้อมหาสินค้าใหม่หรือยัง?</h2><p>ค้นคว้าตลาด เขียนแคปชัน ทำภาพ แล้วโพสต์ลงเพจจากที่เดียว</p></div>
-<div class="quick"><a href="#research"><b>🔎</b>ค้นคว้าตลาด<br><span>ให้ Agent หาข้อมูลและแหล่งอ้างอิง</span></a><a href="#products"><b>📦</b>สินค้า<br><span>จัดการและติดตามราคา</span></a><a href="#posts"><b>📣</b>โพสต์<br><span>ตรวจและโพสต์ลง Facebook</span></a><a href="#image"><b>🖼</b>Image Studio<br><span>ทำภาพโปรโมต</span></a></div>
-<div class="card"><h2>สถิติและรายงาน</h2><div id="stats"></div></div></section>
-<section class="view" id="v-research" data-t="ค้นคว้าตลาด" data-s="Agent ค้นเว็บ อ่านหน้า และวิเคราะห์โอกาส">
-<div class="card"><h2>หัวข้อที่ต้องการค้นคว้า</h2><input id="q" placeholder="เช่น หูฟังไร้สาย รีวิว ราคา" aria-label="คำค้นหา">
-<div class="row"><button id="agent">🤖 ให้ Agent ทำครบทุกขั้น</button><button id="search" class="ghost">ค้นเว็บ</button><button id="read" class="ghost">อ่านหน้าเว็บ (3 แหล่งแรก)</button><button id="analyze" class="ghost">ให้ AI วิเคราะห์โอกาส</button></div></div>
-<div id="analyses"></div><details class="card"><summary>ผลค้นคว้าล่าสุด</summary><div id="research"></div></details></section>
-<section class="view" id="v-jobs" data-t="งานอัตโนมัติ" data-s="ตั้งเวลาให้ระบบค้นคว้าให้เอง"><div class="card"><h2>ตั้งงานค้นคว้า</h2><div id="jobs"></div></div></section>
-<section class="view" id="v-products" data-t="สินค้า" data-s="เพิ่ม ติดตามราคา และเขียนแคปชัน">
-<details class="card"><summary>เพิ่มสินค้า</summary><form id="add">
-<input name="name" placeholder="ชื่อสินค้า" required>
-<input name="price" type="number" step="any" min="0" placeholder="ราคา (บาท)">
-<input name="commission_rate" type="number" step="any" min="0" max="100" placeholder="ค่าคอมมิชชัน % (ที่ตรวจสอบแล้ว)">
-<input name="affiliate_url" type="url" placeholder="Affiliate Link (https://)">
-<input name="category" placeholder="หมวดหมู่"><input name="rating" type="number" step="0.1" min="0" max="5" placeholder="คะแนน (0-5)"><input name="review_count" type="number" min="0" placeholder="จำนวนรีวิว"><input name="sales" type="number" min="0" placeholder="ยอดขาย">
-<textarea name="facts" rows="3" placeholder="ข้อมูลจริงของสินค้า"></textarea>
-<button>บันทึกสินค้า</button></form></details>
-<div class="card"><div class="fgrid"><input id="find" placeholder="🔍 กรองชื่อหรือหมวดหมู่" aria-label="กรองสินค้า"><select id="sort" aria-label="เรียงตาม"><option value="id">ล่าสุด</option><option value="com">คอมมิชชันสูงสุด (บาท)</option><option value="sales">ยอดขายสูงสุด</option><option value="rating">คะแนนสูงสุด</option><option value="review_count">รีวิวมากสุด</option><option value="low">ราคาต่ำสุด</option></select></div>
-<div class="row"><label><input id="only" type="checkbox"> เฉพาะที่ติดตาม</label><button id="csv" class="ghost">ส่งออก CSV</button></div></div>
-<div id="products"></div></section>
-<section class="view" id="v-links" data-t="ลิงก์ Affiliate" data-s="ผูกลิงก์กับสินค้าแต่ละชิ้น"><div class="card"><div id="links"></div></div></section>
-<section class="view" id="v-posts" data-t="โพสต์" data-s="ตรวจตัวอย่างและโพสต์ลง Facebook"><div id="drafts"></div></section>
-<section class="view" id="v-content" data-t="Content Studio" data-s="สร้างแคปชัน Hook CTA และอื่น ๆ">
-<div class="card"><h2>สร้างคอนเทนต์</h2><div class="fgrid"><select id="c-product" aria-label="สินค้าสำหรับคอนเทนต์"></select>
-<select id="c-kind" aria-label="ประเภทคอนเทนต์"><option value="caption">แคปชัน</option><option value="description">คำอธิบายสินค้า</option><option value="sales">ข้อความขาย</option><option value="hook">Hook</option><option value="cta">CTA</option><option value="hashtag">Hashtag</option><option value="rewrite">เรียบเรียงใหม่</option></select>
-<select id="c-tone" aria-label="น้ำเสียง"><option value="friendly">เป็นกันเอง</option><option value="professional">มืออาชีพ</option><option value="persuasive">โน้มน้าว</option><option value="minimal">กระชับ</option><option value="informative">ให้ข้อมูล</option><option value="premium">พรีเมียม</option><option value="casual">สบาย ๆ</option></select>
-<select id="c-versions" aria-label="จำนวนแบบ"><option value="1">1 แบบ</option><option value="2">2 แบบ</option><option value="3">3 แบบ</option></select>
-<select id="c-template" aria-label="เทมเพลตการเขียน"></select></div><textarea id="c-text" rows="4" placeholder="ข้อความเดิม (ใช้กับ เรียบเรียงใหม่)" aria-label="ข้อความเดิม"></textarea>
-<div class="row"><button id="c-generate">✨ สร้างคอนเทนต์</button></div></div><div id="c-results"></div>
-<details class="card"><summary>เทมเพลตการเขียน</summary><div class="fgrid"><input id="t-name" placeholder="ชื่อเทมเพลต" aria-label="ชื่อเทมเพลต"><textarea id="t-text" rows="3" maxlength="500" placeholder="เช่น ขึ้นต้นด้วยคำถาม ใช้อีโมจิไม่เกิน 3 ตัว" aria-label="คำแนะนำการเขียน"></textarea></div><div class="row"><button id="t-save">บันทึกเทมเพลต</button><button id="t-delete" class="danger">ลบเทมเพลตที่เลือกอยู่</button></div></details>
-<details class="card"><summary>คลังเนื้อหา</summary><div id="library"></div></details></section>
-<section class="view" id="v-image" data-t="Image Studio" data-s="รูปอยู่ในเครื่องคุณเท่านั้น ไม่ถูกอัปโหลด">
-<div class="split"><div class="card"><h2>ตั้งค่าภาพ</h2><div class="fgrid"><input id="i-file" type="file" accept="image/png,image/jpeg,image/webp" aria-label="เลือกรูปสินค้า">
-<select id="i-product" aria-label="สินค้าสำหรับภาพ"></select>
-<select id="i-template" aria-label="เทมเพลตภาพ"><option value="feed">Facebook Feed</option><option value="story">Facebook Story</option><option value="promo">โปรโมตสินค้า</option><option value="discount">ประกาศส่วนลด</option><option value="highlight">สินค้าแนะนำ (Affiliate)</option></select>
-<select id="i-ratio" aria-label="สัดส่วนภาพ"><option>1:1</option><option>4:5</option><option>9:16</option><option>16:9</option></select>
-<select id="i-fit" aria-label="การจัดรูป"><option value="contain">เห็นรูปทั้งใบ</option><option value="cover">เต็มกรอบ (ตัดขอบ)</option></select>
-<input id="i-headline" maxlength="80" placeholder="หัวข้อ" aria-label="หัวข้อ">
-<input id="i-sub" maxlength="120" placeholder="ข้อความรอง เช่น ราคา" aria-label="ข้อความรอง">
-<input id="i-badge" maxlength="24" placeholder="ป้าย เช่น ลด 20% (เฉพาะที่ลดจริง)" aria-label="ป้าย">
-<input id="i-brand" maxlength="30" placeholder="ชื่อแบรนด์/เพจ" aria-label="ชื่อแบรนด์">
-<label>สีแบรนด์<input id="i-color" type="color" value="#3d7bff"></label></div></div>
-<div class="card"><h2>ตัวอย่าง</h2><canvas id="i-canvas" role="img" aria-label="ตัวอย่างภาพ" style="width:100%;max-height:70vh;object-fit:contain"></canvas><div class="row"><button id="i-export">⬇ บันทึกภาพ PNG</button><button id="i-save" class="ghost">บันทึกแบบไว้ใช้ซ้ำ</button></div></div></div>
-<details class="card"><summary>ประวัติแบบภาพ (ไม่เก็บรูปถ่าย)</summary><div id="designs"></div></details>
-<details class="card"><summary>พรอมป์ภาพพื้นหลังด้วย AI</summary><small>ระบบยังไม่ได้เชื่อมบริการสร้างภาพ คัดลอกพรอมป์ไปใช้กับบริการที่คุณเลือก แล้วนำภาพกลับมาใส่ด้านบน</small><input id="i-style" placeholder="สไตล์ เช่น มินิมอล โต๊ะไม้ แสงเช้า" aria-label="สไตล์ภาพ"><button id="i-prompt">สร้างพรอมป์</button><textarea id="i-prompt-out" rows="5" aria-label="พรอมป์ภาพ"></textarea><button id="i-copy">คัดลอกพรอมป์</button></details></section>
-</main></div></div>
-<script>
-const $=id=>document.getElementById(id), say=t=>$('msg').textContent=t;
-const el=(tag,text,parent)=>{const e=document.createElement(tag);e.textContent=text;parent.append(e);return e};
-async function api(path,method='GET',data){
-  const r=await fetch('/api/'+path,{method,headers:{authorization:'Bearer '+$('token').value},body:data&&JSON.stringify(data)});
-  const j=await r.json();if(!r.ok)throw Error(j.error);return j}
-const run=async(fn,btn)=>{if(btn)btn.disabled=true;say('กำลังทำงาน…');try{await fn();say('เรียบร้อย')}catch(e){say(e.message)}if(btn)btn.disabled=false};
-const button=(text,parent,fn)=>{const b=el('button',text,parent);b.onclick=()=>run(fn,b);
-  if(/^(ลบ|เลิกติดตาม)/.test(text))b.className='danger';else if(/^(คัดลอก|ติดตาม|อัปเดต|บันทึกและ|ฉันโพสต์เอง)/.test(text))b.className='ghost';return b};
-async function load(){
-  const [ps,ds,rs,as]=await Promise.all([api('products'),api('drafts'),api('research'),api('analyses')]);
-  $('analyses').replaceChildren();
-  const level={low:'ต่ำ',medium:'ปานกลาง',high:'สูง',unknown:'ข้อมูลไม่พอ'};
-  for(const x of as){const d=el('details','',$('analyses'));d.open=x===as[0];el('summary',x.query+' · โอกาส: '+level[x.opportunity],d);el('p',x.summary,d);
-    for(const p of x.points){const q=el('p',p.text+' ',d);for(const n of p.sources){const l=el('a','['+n+'] ',q);l.href=x.sources[n-1].url;l.target='_blank';l.rel='noopener noreferrer';l.style.color='#9dbcff'}}
-    if(x.risks.length)el('p','ความเสี่ยง:\n• '+x.risks.join('\n• '),d);
-    if(x.next_checks.length)el('p','ต้องตรวจต่อ:\n• '+x.next_checks.join('\n• '),d);
-    el('small','AI ประเมิน (อ่านเต็มหน้า '+(x.pages_read||0)+' แหล่ง ที่เหลือใช้ข้อความย่อ) ยังไม่ยืนยัน · '+x.created_at+' UTC',d)}
-  $('research').replaceChildren();
-  if(!rs.length)el('small','ยังไม่มีผลค้นคว้า',$('research'));
-  for(const r of rs){const a=el('article','',$('research'));const l=el('a',r.title,a);l.href=r.url;l.target='_blank';l.rel='noopener noreferrer';l.style.color='#9dbcff';
-    el('p',r.snippet,a);el('small',r.domain+' · ดึงเมื่อ '+r.retrieved_at+' UTC · ยังไม่ยืนยัน',a)}
-  $('products').replaceChildren();
-  if(!ps.length)el('small','ยังไม่มีสินค้า เพิ่มรายการแรกด้านบน',$('products'));
-  all=ps;
-  const key=p=>({com:p.price!=null&&p.commission_rate!=null?p.price*p.commission_rate:null,low:p.price==null?null:-p.price})[$('sort').value]??({com:1,low:1}[$('sort').value]?null:p[$('sort').value]);
-  const f=$('find').value.trim().toLowerCase();
-  const shown=ps.filter(p=>(p.name+' '+p.category).toLowerCase().includes(f)&&(!$('only').checked||p.watch)).sort((x,y)=>(key(y)??-Infinity)-(key(x)??-Infinity)||0);
-  for(const p of shown){const a=el('article','',$('products'));el('h3',(p.watch?'★ ':'')+p.name,a);
-    el('p',[p.category,p.rating!=null&&'คะแนน '+p.rating,p.review_count!=null&&'รีวิว '+p.review_count,p.sales!=null&&'ยอดขาย '+p.sales,p.history&&'ราคา: '+p.history].filter(Boolean).join(' · '),a);
-    button(p.watch?'เลิกติดตาม':'ติดตาม',a,async()=>{await api('products/'+p.id,'PATCH',{watch:!p.watch});await load()});
-    const np=el('input','',a);np.type='number';np.min=0;np.step='any';np.placeholder='ราคาใหม่';
-    button('อัปเดตราคา',a,async()=>{if(!np.value)throw Error('ใส่ราคาใหม่ก่อน');await api('products/'+p.id,'PATCH',{price:np.value});await load()});
-    const est=p.price!=null&&p.commission_rate!=null?' · คอมโดยประมาณ '+(p.price*p.commission_rate/100).toFixed(2)+' บาท/ชิ้น':'';
-    el('small','ราคา '+(p.price??'ไม่ทราบ')+est,a);
-    const box=el('textarea','',a);box.rows=6;box.placeholder='แคปชัน (แก้ไขได้)';
-    button('ให้ AI เขียนแคปชัน',a,async()=>{box.value=(await api(`products/${p.id}/caption`,'POST',{})).caption});
-    button('บันทึก Draft',a,async()=>{await api(`products/${p.id}/drafts`,'POST',{caption:box.value});await load()});
-    button('ลบสินค้า',a,async()=>{if(!confirm('ลบสินค้าและ Draft ของสินค้านี้?'))return;await api('products/'+p.id,'DELETE');await load()})}
-  await postsLoad(ps,ds);
-  await autoLoad();
-  await studioLoad();
-}
-$('load').onclick=()=>run(load,$('load'));
-$('search').onclick=()=>run(async()=>{await api('research','POST',{query:$('q').value});await load();$('research').parentElement.open=true},$('search'));
-$('read').onclick=async()=>{let n;await run(async()=>{n=await api('research/read','POST',{query:$('q').value})},$('read'));if(n)say(`อ่านได้ ${n.read}/${n.tried} หน้า`)};
-$('agent').onclick=async()=>{let a;await run(async()=>{try{a=await api('agent','POST',{query:$('q').value})}finally{await load()}},$('agent'));if(a)say(`เสร็จ: พบ ${a.found} แหล่ง อ่านเต็มหน้า ${a.read} | ${a.steps.map(s=>s.tool==='search_web'?'ค้น "'+s.query+'"':'อ่านหน้าเว็บ').join(' → ')}`)};
-$('analyze').onclick=()=>run(async()=>{await api('analyses','POST',{query:$('q').value});await load()},$('analyze'));
-let all=[];
-for(const id of ['find','sort','only'])$(id).onchange=()=>run(load);
-$('csv').onclick=()=>{const cols=['name','category','price','commission_rate','rating','review_count','sales','affiliate_url'];
-  const cell=v=>'"'+String(v??'').replace(/^[=+\-@\t\r]/,"'$&").replaceAll('"','""')+'"';
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+[cols,...all.map(p=>cols.map(c=>p[c]))].map(r=>r.map(cell).join(',')).join('\n')],{type:'text/csv'}));a.download='products.csv';a.click()};
-$('add').onsubmit=e=>{e.preventDefault();run(async()=>{await api('products','POST',Object.fromEntries(new FormData(e.target)));e.target.reset();await load()})};
-</script><script src="studio.js"></script><script src="posts.js"></script><script src="auto.js"></script><script>
-const VIEWS=[...document.querySelectorAll('.view')];
-function route(){const n=(location.hash||'#home').slice(1),v=document.getElementById('v-'+n)||VIEWS[0];
- VIEWS.forEach(x=>x.classList.toggle('on',x===v));
- document.querySelectorAll('a.nav').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v.id.slice(2)));
- $('title').textContent=v.dataset.t;$('sub').textContent=v.dataset.s;scrollTo(0,0)}
-addEventListener('hashchange',route);route();
-$('load').onclick=()=>run(async()=>{await load();document.body.classList.add('in')},$('load'));
-$('token').onkeydown=e=>{if(e.key==='Enter')$('load').click()};
-let tm;new MutationObserver(()=>{clearTimeout(tm);tm=setTimeout(()=>{$('msg').textContent=''},5000)}).observe($('msg'),{childList:true,characterData:true,subtree:true});
-</script></html>
+<canvas id="snow" aria-hidden="true"></canvas>
+<div class="lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div id="gate">
+  <div class="login">
+    <div class="tree" aria-hidden="true"></div>
+    <h1>NOAR Affiliate</h1>
+    <p class="mute">ใส่รหัสผู้ดูแลเพื่อเข้าใช้งาน</p>
+    <input id="token" type="password" aria-label="รหัสผู้ดูแล" placeholder="รหัสผู้ดูแล" autocomplete="current-password">
+    <button id="enter">เข้าใช้งาน</button>
+  </div>
+</div>
+<div id="app" hidden>
+  <nav>
+    <strong>NOAR</strong>
+    <a href="#dashboard">Dashboard</a>
+    <a href="#service">Service</a>
+  </nav>
+  <main>
+    <section id="dashboard">
+      <h1>Dashboard</h1>
+      <p id="alert" class="alert" hidden></p>
+      <dl class="figures">
+        <div><dt>โพสต์แล้ว</dt><dd id="n-published">0</dd></div>
+        <div><dt>รอลิงก์จากคุณ</dt><dd id="n-waiting">0</dd></div>
+        <div><dt>รอโพสต์</dt><dd id="n-queued">0</dd></div>
+      </dl>
+      <div class="head"><h2>สินค้าที่รอลิงก์</h2><button id="find" class="quiet">ขอชื่อสินค้าเพิ่ม</button></div>
+      <ul id="waiting"></ul>
+      <h2 id="queued-title" hidden>รอโพสต์</h2>
+      <ul id="queued"></ul>
+      <h2>โพสต์ที่เผยแพร่แล้ว</h2>
+      <ul id="results"></ul>
+    </section>
+    <section id="service" hidden>
+      <h1>Service</h1>
+      <div class="head">
+        <p id="state"></p>
+        <div class="actions">
+          <label>โพสต์ต่อวัน <select id="perday"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+          <button id="toggle" class="quiet"></button>
+        </div>
+      </div>
+      <ul id="ready"></ul>
+      <h2>Log การทำงาน</h2>
+      <ul id="logs"></ul>
+    </section>
+  </main>
+</div>
+<div id="toast" role="status"></div>
+<script src="app.js"></script>
+<script src="snow.js"></script>
+</body>
+</html>

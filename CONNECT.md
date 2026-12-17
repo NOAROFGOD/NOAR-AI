@@ -15,6 +15,9 @@
 
 - ข้อมูลยอดขาย คะแนน รีวิว: ตอนนี้กรอกเอง (อัตโนมัติต้องมี Shopee API)
 
+- [ ] (Autopilot) รัน migration 0010 (`npm run db:remote`)
+- [ ] (Autopilot) ต่อ Facebook ให้ครบ ไม่งั้นระบบทำได้แค่เตรียม Draft
+
 ## แนะนำ
 - [ ] Cloudflare Access หรือ Rate limiting (ซ้อนกับ Rate limit ในโค้ด)
 

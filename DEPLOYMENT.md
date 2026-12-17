@@ -2,7 +2,7 @@
 
 ## ครั้งแรก (เครื่องที่มี Node 22+ หรือ Codespaces)
 1. `npm install` และ `npx wrangler login`
-2. `npx wrangler d1 create noar` แล้วใส่ database_id ใน wrangler.toml
+2. `npx wrangler d1 create noar_storage_ai` แล้วใส่ database_id ใน wrangler.toml
 3. `npm run db:remote`
 4. `npx wrangler secret put ADMIN_TOKEN` (32 ตัวขึ้นไป), `TAVILY_API_KEY`, `FB_PAGE_TOKEN` (ถ้าจะโพสต์ Facebook)
 5. `npm run deploy` (รันเทสต์และ preflight ก่อน)
@@ -20,5 +20,5 @@
 
 ## Rollback
 - โค้ด: `npx wrangler rollback`
-- ฐานข้อมูล: ก่อน migration จด bookmark ด้วย `npx wrangler d1 time-travel info noar` กู้ด้วย `npx wrangler d1 time-travel restore noar --bookmark=ID` (ข้อมูลหลังจุดนั้นหาย)
+- ฐานข้อมูล: ก่อน migration จด bookmark ด้วย `npx wrangler d1 time-travel info noar_storage_ai` กู้ด้วย `npx wrangler d1 time-travel restore noar_storage_ai --bookmark=ID` (ข้อมูลหลังจุดนั้นหาย)
 - การ rollback โค้ดไม่ย้อนฐานข้อมูล

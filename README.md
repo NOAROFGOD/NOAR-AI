@@ -2,7 +2,7 @@
 
 ## ติดตั้งและ Deploy (ต้องใช้คอมพิวเตอร์หรือ Codespaces ที่มี Node 22+)
 1. `npm install` แล้ว `npx wrangler login`
-2. `npx wrangler d1 create noar` นำ database_id ไปใส่ใน wrangler.toml
+2. `npx wrangler d1 create noar_storage_ai` นำ database_id ไปใส่ใน wrangler.toml
 3. `npm run db:remote`
 4. `npx wrangler secret put ADMIN_TOKEN` (สุ่มยาว 32 ตัวอักษรขึ้นไป)
 5. ตั้ง `AI_MODEL` ใน wrangler.toml (ใช้ Workers AI ผ่าน binding `AI` ไม่ต้องมี API Key) ต้องใช้แผน Workers Paid
@@ -20,7 +20,7 @@
 
 ## ยังไม่ได้สร้าง (งานถัดไป)
 Tool ของ Agent เพิ่มเติม, วิเคราะห์เทรนด์/คู่แข่ง,
-Shopee API (ต้องมีสิทธิ์), Automation, Analytics
+Shopee API (ต้องมีสิทธิ์), Analytics, สร้างภาพอัตโนมัติ
 
 ## Phase
 - Phase 1 แกนหลัก: เขียนแล้ว
@@ -32,3 +32,10 @@ Shopee API (ต้องมีสิทธิ์), Automation, Analytics
 - Content Studio และ Image Studio (Master Phase 9): เขียนแล้ว เทสต์ด้วย AI จำลอง (รัน migration 0006)
 - Phase 12 ความปลอดภัย ทดสอบ: เขียนแล้ว ดู SECURITY.md TEST_REPORT.md
 - สิ่งที่ต้องเชื่อมต่อ: ดู CONNECT.md
+
+## Phase 18: คิวลิงก์ + Autopilot
+1. `npm run db:remote` (migration 0011 เปิดระบบอัตโนมัติให้เลย) แล้ว `npm run deploy`
+2. ระบบเสนอชื่อสินค้าที่ Dashboard คุณวางลิงก์ affiliate (ลิงก์รูปใส่หรือไม่ก็ได้)
+3. cron ทุก 15 นาทีโพสต์ให้เอง ช่วง 08:00-22:00 เวลาไทย ค่าเริ่มต้นวันละ 2 โพสต์ (ปรับได้ที่ Service)
+ต้องมี Workers AI, TAVILY_API_KEY, FB_PAGE_ID, FB_PAGE_TOKEN ยังไม่ทำคลิปวิดีโอ
+รูปที่ระบบหาเองมาจากเว็บ อาจไม่ตรงรุ่นหรือเป็นของผู้อื่น ควรใส่ลิงก์รูปที่คุณมีสิทธิ์ใช้
