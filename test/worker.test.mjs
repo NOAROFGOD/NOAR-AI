@@ -324,7 +324,7 @@ test('facebook: autopost previews first, blocks risky text, posts only with conf
 });
 
 // ---- Phase 17: one-button autopilot ----
-import { tick, score, refill } from '../src/autopilot.js';
+import { tick, score, refill, normalizeCat, CATEGORIES } from '../src/autopilot.js';
 
 const aiReply = (content) => Response.json({ choices: [{ message: { content } }] });
 // mocks Workers AI (through the test bridge), Tavily and the Facebook Graph API; `st` lets a test change replies
@@ -333,6 +333,7 @@ function mockWorld(t, st = {}) {
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     const u = String(url);
     if (u.startsWith('https://graph.facebook.com/')) { st.fb++; st.urls.push(u); if (st.photoFail && u.endsWith('/photos')) return new Response('{}', { status: 400 }); return st.fbFail ? new Response('{}', { status: 400 }) : Response.json({ id: '1_' + st.fb }); }
+    if (u === 'https://api.tavily.com/search' && st.shopee && JSON.parse(init.body).include_domains) return Response.json({ results: st.shopee });
     if (u === 'https://api.tavily.com/search') return Response.json({ images: st.images ?? [], results: [{ url: 'https://blog.example/top', title: 'สินค้าขายดี', content: 'พัดลมพกพา Mini Fan ได้รับความนิยมมาก' }] });
     if (u === 'https://api.tavily.com/extract') return Response.json({ results: [] });
     const sys = JSON.parse(init.body).messages[0].content; st.ai.push(sys.slice(0, 12));
@@ -373,6 +374,30 @@ test('autopilot: suggests only cited products, then posts after the owner adds a
   assert.ok(w.urls[0].endsWith('/photos'));
   const s = await pilot(e);
   assert.deepEqual([s.results[0].name, s.results[0].image_url], ['พัดลมพกพา Mini Fan', 'https://img.example/fan.jpg']);
+});
+
+test('autopilot: a suggestion points to the exact Shopee listing it cited, never a link the model wrote', async t => {
+  const listing = 'https://shopee.co.th/พัดลมพกพา-Mini-Fan-i.123.456';
+  mockWorld(t, { shopee: [
+    { url: listing, title: 'พัดลมพกพา Mini Fan', content: 'พัดลมพกพา Mini Fan ขายดี ราคา ฿1,199' },
+    { url: 'https://shopee.co.th/search?keyword=fan', title: 'ผลค้นหา', content: 'x' },
+    { url: 'https://evil.example/a-i.1.2', title: 'ปลอม', content: 'x' }],
+    extract: JSON.stringify({ products: [
+      { name: 'พัดลมพกพา Mini Fan', fact: 'หน้าสินค้าระบุว่าขายดี', demand: 4, price_thb: 1199, sources: [1], url: 'https://evil.example/x' },
+      { name: 'บทความเฉยๆ', fact: 'x', demand: 3, price_thb: 777, sources: [2] }] }) });
+  const e = pilotEnv();
+  const found = await (await call(e, 'autopilot/find', 'POST', {})).json();
+  assert.deepEqual(found.waiting.map(p => [p.name, p.product_url]).reverse(), [['พัดลมพกพา Mini Fan', listing], ['บทความเฉยๆ', null]]);
+  const [a, b] = found.waiting.slice().reverse();
+  assert.deepEqual([a.price, a.demand, a.level, a.thin, b.price], [1199, 4, 'mid', true, null]);
+});
+
+test('autopilot: categories are a fixed list, old free text is mapped, and a chosen category sets the search topic', async t => {
+  assert.deepEqual([normalizeCat('เครื่องใช้ในบ้าน'), normalizeCat('ของใช้ในครัว'), normalizeCat('xyz', 'เสื้อยืดคอกลม'), normalizeCat('', 'abc')], ['เครื่องใช้ในบ้าน', 'ของใช้ในครัว', 'เสื้อผ้าแฟชั่น', 'อื่นๆ']);
+  const w = mockWorld(t, { extract: JSON.stringify({ products: [{ name: 'พัดลมพกพา Mini Fan', category: 'อิเล็กทรอนิกส์', fact: 'ขายดี', demand: 4, sources: [1] }] }) }); const e = pilotEnv();
+  const s = await (await call(e, 'autopilot/find', 'POST', { category: 'อิเล็กทรอนิกส์' })).json();
+  assert.equal(s.categories.length, CATEGORIES.length);
+  assert.deepEqual([s.waiting[0].cat, s.logs[0].message.includes('อิเล็กทรอนิกส์ขายดี')], ['อิเล็กทรอนิกส์', true]);
 });
 
 test('autopilot: a rejected picture falls back to a text post', async t => {

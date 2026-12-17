@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-let data, timer;
+let data, timer, filter = ''; // filter = selected category, '' = all
 const typed = {}; // unsaved input, kept across refreshes
 
 function el(tag, text, parent, cls) {
@@ -30,15 +30,39 @@ const when = utc => new Date(utc.replace(' ', 'T') + 'Z').toLocaleString('th-TH'
 const link = (text, href, parent) => { const a = el('a', text, parent); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; };
 const empty = (list, text) => { if (!list.children.length) el('li', text, list, 'mute'); };
 
+const baht = n => '฿' + Number(n).toLocaleString('th-TH', { maximumFractionDigits: 2 });
+function chips(p, parent) {
+  const row = el('div', '', parent, 'chips');
+  const add = (text, cls, title) => { const c = el('span', text, row, 'chip ' + cls); if (title) c.title = title; };
+  if (p.price != null) add('ราคา ' + baht(p.price), 'price');
+  if (p.commission != null) add('ค่าคอม ~' + baht(p.commission), 'money', 'ราคา x อัตราค่าคอมที่ใส่ไว้');
+  if (p.demand != null) add(p.demand >= 4 ? 'ขายง่าย กระแสดี' : p.demand === 3 ? 'ความต้องการปานกลาง' : 'ความต้องการต่ำ', p.demand >= 4 ? 'high' : p.demand === 3 ? 'mid' : 'low', 'AI ประเมินจากแหล่งข้อมูล ' + p.demand + '/5');
+  if (p.sales != null) add('ขายแล้ว ' + Number(p.sales).toLocaleString('th-TH'), 'price');
+  if (p.level) add(p.level === 'high' ? 'โอกาสทำกำไรสูง' : p.level === 'mid' ? 'โอกาสทำกำไรกลาง' : 'โอกาสทำกำไรต่ำ', p.level, 'ประเมินจากข้อมูลที่มี ไม่ใช่ตัวเลขรับประกัน');
+  if (p.thin) add('ข้อมูลยังน้อย เช็คราคาเองก่อน', 'thin');
+}
+const shown = list => filter ? list.filter(p => p.cat === filter) : list;
+function renderFilters() {
+  const box = $('filters');
+  box.replaceChildren();
+  const count = c => [...data.waiting, ...data.queued, ...data.results].filter(p => !c || p.cat === c).length;
+  for (const c of ['', ...data.categories]) {
+    const n = count(c), b = el('button', (c || 'ทั้งหมด') + (n ? ' ' + n : ''), box, 'chip pick' + (n ? '' : ' none'));
+    b.setAttribute('aria-pressed', String(filter === c));
+    b.onclick = () => { filter = c; render(true); };
+  }
+}
 function renderWaiting() {
   const list = $('waiting');
   list.replaceChildren();
-  for (const p of data.waiting) {
+  for (const p of shown(data.waiting)) {
     const li = el('li', '', list, 'ask');
     el('strong', p.name, li);
+    chips(p, li);
     if (p.facts) el('small', p.facts, li);
     const tools = el('div', '', li, 'actions');
-    link('ค้นใน Shopee', 'https://shopee.co.th/search?keyword=' + encodeURIComponent(p.name), tools);
+    if (p.product_url) link('เปิดสินค้านี้ใน Shopee', p.product_url, tools);
+    else link('ค้นใน Shopee', 'https://shopee.co.th/search?keyword=' + encodeURIComponent(p.name), tools);
     const copy = el('button', 'คัดลอกชื่อ', tools, 'quiet');
     copy.onclick = () => act(copy, async () => { await navigator.clipboard.writeText(p.name); say('คัดลอกแล้ว'); });
     const field = (key, label) => {
@@ -68,6 +92,7 @@ function render(force) {
   $('n-published').textContent = data.published;
   $('n-waiting').textContent = data.waiting.length;
   $('n-queued').textContent = data.queued.length;
+  renderFilters();
   const problem = !data.enabled ? 'ระบบหยุดอยู่ ดูรายละเอียดที่ Service' : !ready.ai || !ready.facebook ? 'ยังตั้งค่าไม่ครบ ระบบจึงยังโพสต์ไม่ได้ ดูที่ Service' : '';
   $('alert').textContent = problem;
   $('alert').hidden = !problem;
@@ -75,11 +100,11 @@ function render(force) {
   if (force || !$('waiting').contains(document.activeElement)) renderWaiting();
 
   $('queued').replaceChildren();
-  for (const p of data.queued) el('li', p.name, $('queued'));
-  $('queued-title').hidden = !data.queued.length;
+  for (const p of shown(data.queued)) { const li = el('li', '', $('queued')); el('strong', p.name, li); chips(p, li); }
+  $('queued-title').hidden = !shown(data.queued).length;
 
   $('results').replaceChildren();
-  for (const r of data.results) {
+  for (const r of shown(data.results)) {
     const li = el('li', '', $('results'), 'post');
     if (r.image_url) { const i = el('img', '', li); i.src = r.image_url; i.alt = ''; i.referrerPolicy = 'no-referrer'; }
     else el('span', '', li, 'noimg');
@@ -117,7 +142,7 @@ function route() {
 const refresh = async force => { data = await api('autopilot'); render(force); };
 
 refresh(true).catch(e => say(e.message));
-$('find').onclick = () => act($('find'), async () => { say('กำลังหาสินค้า อาจใช้เวลา 1-2 นาที'); await send('find', {}, 'ค้นหาเสร็จแล้ว'); });
+$('find').onclick = () => act($('find'), async () => { say('กำลังหาสินค้า อาจใช้เวลา 1-2 นาที'); await send('find', { category: filter }, filter ? 'ค้นหาในหมวด ' + filter + ' เสร็จแล้ว' : 'ค้นหาเสร็จแล้ว'); });
 $('toggle').onclick = () => act($('toggle'), () => send(data.enabled ? 'stop' : 'start', {}, 'บันทึกแล้ว'));
 $('perday').onchange = () => act($('perday'), () => send('config', { per_day: Number($('perday').value) }, 'บันทึกแล้ว'));
 addEventListener('hashchange', route);

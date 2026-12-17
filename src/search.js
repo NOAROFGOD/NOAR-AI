@@ -44,3 +44,28 @@ export async function findImage(env, name) {
   }
   return null;
 }
+
+// A real Shopee product page (…-i.<shop>.<item> or /product/<shop>/<item>) on shopee.co.th. Anything else is not trusted as a product link.
+export const isShopeeListing = v => {
+  try {
+    const u = new URL(v);
+    return u.protocol === 'https:' && /^(www\.)?shopee\.co\.th$/.test(u.hostname) && u.href.length <= 2000
+      && (/-i\.\d+\.\d+$/.test(u.pathname) || /^\/product\/\d+\/\d+\/?$/.test(u.pathname));
+  } catch { return false; }
+};
+
+// Specific Shopee listings for a topic, so the owner can open the exact product instead of guessing from a vague name.
+export async function searchShopee(env, topic) {
+  const res = await fetch('https://api.tavily.com/search', {
+    method: 'POST', signal: AbortSignal.timeout(20000),
+    headers: { authorization: 'Bearer ' + env.TAVILY_API_KEY, 'content-type': 'application/json' },
+    body: JSON.stringify({ query: topic + ' Shopee', max_results: 10, search_depth: 'basic', include_domains: ['shopee.co.th'] })
+  });
+  if (!res.ok) throw new Error('shopee search ' + res.status);
+  const seen = new Set();
+  return ((await res.json()).results || []).flatMap(r => {
+    if (!isShopeeListing(r.url) || seen.has(r.url)) return [];
+    seen.add(r.url);
+    return [{ title: String(r.title || '').slice(0, 300), url: r.url, text: String(r.content || '').slice(0, 600) }];
+  });
+}

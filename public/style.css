@@ -60,3 +60,16 @@ main{padding:12px 16px 96px}
 #toast{bottom:84px}
 }
 @media(prefers-reduced-motion:reduce){.lights i{animation:none}#snow{display:none}}
+
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:12px;line-height:1;padding:5px 9px;border-radius:999px;border:1px solid var(--line);background:rgba(12,58,42,.7);color:var(--ink)}
+.chip.price{color:var(--gold);border-color:rgba(255,214,122,.45)}
+.chip.money,.chip.high{color:var(--on);background:var(--accent);border-color:var(--accent);font-weight:600}
+.chip.mid{color:var(--gold);border-color:rgba(255,214,122,.45)}
+.chip.low,.chip.thin{color:var(--mute)}
+
+.filters{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.filters::-webkit-scrollbar{display:none}
+.chip.pick{flex:none;font-size:14px;padding:9px 14px;white-space:nowrap;cursor:pointer;font-family:inherit;box-shadow:none}
+.chip.pick[aria-pressed=true]{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:600}
+.chip.pick.none:not([aria-pressed=true]){opacity:.5}
