@@ -14,7 +14,7 @@ const NUMERIC = ['products', 'drafts', 'links', 'jobs'];
 async function authorized(req, env) {
   if (!env.ADMIN_TOKEN) return false;
   const hash = async s => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
-  const [a, b] = await Promise.all([hash(req.headers.get('authorization') || ''), hash('Bearer ' + env.ADMIN_TOKEN)]);
+  const [a, b] = await Promise.all([hash(req.headers.get('authorization') || ''), hash('Bearer ' + String(env.ADMIN_TOKEN).trim())]);
   return a.reduce((diff, v, i) => diff | (v ^ b[i]), 0) === 0;
 }
 
