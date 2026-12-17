@@ -117,7 +117,7 @@ function route() {
 const refresh = async force => { data = await api('autopilot'); render(force); };
 
 $('enter').onclick = () => act($('enter'), async () => {
-  token = $('token').value;
+  token = $('token').value.trim();
   await refresh(true);
   $('gate').hidden = true;
   $('app').hidden = false;
