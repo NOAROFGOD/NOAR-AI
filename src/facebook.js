@@ -3,15 +3,32 @@ import { Fail } from './fail.js';
 
 export const fbReady = env => !!(String(env.FB_PAGE_ID || '').trim() && String(env.FB_PAGE_TOKEN || '').trim());
 
-export async function postToFacebook(env, { text, imageUrl, imageBytes }) {
-  if (!fbReady(env)) throw new Fail(503, 'ยังไม่ได้ตั้งค่า FB_PAGE_ID และ FB_PAGE_TOKEN');
+export async function postToFacebook(env, { text, imageUrl, imageBytes, images }) {
+  if (!fbReady(env)) throw new Fail(503, 'ยังไม่ได้เชื่อมต่อเพจ ใส่ Page Token ที่หน้า Service');
   const pageId = String(env.FB_PAGE_ID).trim(), token = String(env.FB_PAGE_TOKEN).trim();
   // a token with a space, a line break or non-English text is rejected by fetch before anything is sent, so nothing was posted
   if (!/^[\x21-\x7E]+$/.test(token)) throw new Fail(503, 'FB_PAGE_TOKEN มีตัวอักษรที่ใช้ไม่ได้ (ช่องว่าง ขึ้นบรรทัดใหม่ หรือภาษาไทย) ยังไม่ได้โพสต์ ให้ตั้ง secret ใหม่ด้วย wrangler secret put FB_PAGE_TOKEN แล้ววาง Page Access Token อย่างเดียว');
   if (!/^\d+$/.test(pageId)) throw new Fail(503, 'FB_PAGE_ID ต้องเป็นตัวเลขล้วน ตรวจค่าใน wrangler.toml');
-  const photo = !!(imageUrl || imageBytes);
+  const many = images?.length > 1;
+  if (!many && images?.length) imageBytes = images[0];
+  const photo = !many && !!(imageUrl || imageBytes);
   let form;
-  if (imageBytes) {
+  if (many) {
+    // upload each picture unpublished first; a failure here means nothing was posted
+    form = new URLSearchParams({ message: text });
+    for (const [i, img] of images.entries()) {
+      const f = new FormData();
+      f.set('published', 'false');
+      f.set('source', new Blob([img], { type: 'image/jpeg' }), `p${i}.jpg`);
+      let r, d = {};
+      try {
+        r = await fetch(`https://graph.facebook.com/${env.FB_API_VERSION}/${pageId}/photos`, { method: 'POST', signal: AbortSignal.timeout(30000), headers: { authorization: 'Bearer ' + token }, body: f });
+        d = await r.json();
+      } catch (e) { console.error(e); }
+      if (!r?.ok || !d.id) { const e = new Fail(502, 'อัปโหลดรูปไป Facebook ไม่สำเร็จ ' + String(d.error?.message || '').slice(0, 120)); e.rejected = true; throw e; }
+      form.set(`attached_media[${i}]`, JSON.stringify({ media_fbid: d.id }));
+    }
+  } else if (imageBytes) {
     form = new FormData();
     form.set('caption', text);
     form.set('source', new Blob([imageBytes], { type: 'image/jpeg' }), 'product.jpg');

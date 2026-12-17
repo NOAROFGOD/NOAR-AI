@@ -9,7 +9,6 @@
 </head>
 <body>
 <canvas id="snow" aria-hidden="true"></canvas>
-<div class="lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 <div id="app">
   <nav>
     <strong>NOAR</strong>
@@ -27,7 +26,8 @@
       </dl>
       <div class="next" id="next"><div><small>โพสต์ถัดไป</small><strong id="next-time">-</strong><small id="next-why"></small></div><button id="postnow">โพสต์เลย</button></div>
       <div id="filters" class="filters" role="group" aria-label="กรองตามหมวดสินค้า"></div>
-      <div class="head"><h2>สินค้าที่รอลิงก์</h2><button id="find" class="quiet">ขอชื่อสินค้าเพิ่ม</button></div>
+      <div class="head"><h2>สินค้าที่รอลิงก์</h2><button id="find" class="quiet">ค้นหาสินค้า</button></div>
+      <input id="keyword" placeholder="พิมพ์สินค้าที่ต้องการ เช่น หม้อทอดไร้น้ำมัน" aria-label="คำค้นสินค้า">
       <ul id="waiting"></ul>
       <h2 id="queued-title" hidden>รอโพสต์</h2>
       <ul id="queued"></ul>

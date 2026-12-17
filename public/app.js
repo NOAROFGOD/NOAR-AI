@@ -47,17 +47,28 @@ function thumb(p, parent) {
 }
 // shrink to a JPEG of at most 1080px, then upload
 function uploader(p, parent) {
+  const ai = el('button', p.ai ? 'เลิกใช้รูป AI' : 'AI สร้างรูป', parent, 'quiet');
+  ai.onclick = () => act(ai, async () => {
+    if (!p.ai && p.photos.length && !confirm('รูปที่แนบไว้จะถูกลบ ใช้รูป AI แทนใช่ไหม?')) return;
+    if (!p.ai) say('AI กำลังสร้างรูป รอสักครู่');
+    ai.blur();
+    await send('ai', { product_id: p.id, on: !p.ai }, p.ai ? 'แนบรูปเองได้แล้ว' : 'สร้างรูปแล้ว');
+  });
+  if (p.ai) return;
   const input = el('input', '', parent); input.type = 'file'; input.accept = 'image/*'; input.hidden = true;
-  const b = el('button', 'แนบรูป', parent, 'quiet');
+  const b = el('button', '+ รูป', parent, 'quiet');
+  input.multiple = true;
   b.onclick = () => input.click();
   input.onchange = () => act(b, async () => {
-    const img = await createImageBitmap(input.files[0]);
+    for (const file of [...input.files].slice(0, 6)) {
+    const img = await createImageBitmap(file);
     const scale = Math.min(1, 1080 / Math.max(img.width, img.height));
     const c = document.createElement('canvas');
     c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
     const g = c.getContext('2d');
     g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
     await api('upload/' + p.id, { data: c.toDataURL('image/jpeg', 0.85).split(',')[1] });
+    }
     input.value = '';
     b.blur();
     await refresh(true);
@@ -75,6 +86,38 @@ function renderFilters() {
     b.onclick = () => { filter = c; render(true); };
   }
 }
+function gallery(p, parent) {
+  if (!p.photos.length) return;
+  const row = el('div', '', parent, 'gallery');
+  for (const id of p.photos) {
+    const b = el('button', '', row, 'shot'); b.setAttribute('aria-label', 'ลบรูป');
+    const i = el('img', '', b); i.src = '/api/photo/' + id; i.alt = '';
+    b.onclick = () => act(b, async () => { if (!confirm('ลบรูปนี้?')) return; await api('photo/' + id, {}); b.blur(); await refresh(true); });
+  }
+}
+function editor(p, li) {
+  const box = el('details', '', li, 'edit');
+  box.open = !!typed['open' + p.id];
+  box.ontoggle = () => { typed['open' + p.id] = box.open; };
+  el('summary', 'แก้ไขก่อนโพสต์', box);
+  const field = (key, label, value, tag = 'input') => {
+    el('small', label, box);
+    const i = el(tag, '', box); i.setAttribute('aria-label', label);
+    i.value = typed[p.id + key] ?? value;
+    i.oninput = () => { typed[p.id + key] = i.value; };
+    return i;
+  };
+  const f = { name: field('n', 'ชื่อสินค้า', p.name), price: field('p', 'ราคา (บาท)', p.price ?? ''), url: field('u', 'ลิงก์ affiliate', p.link),
+    facts: field('f', 'ข้อมูลสินค้า', p.facts, 'textarea'), caption: field('c', 'แคปชัน (เว้นว่าง = AI เขียนตอนโพสต์)', p.caption, 'textarea') };
+  const row = el('div', '', box, 'actions');
+  const ai = el('button', 'ให้ AI ร่าง', row, 'quiet');
+  ai.onclick = () => act(ai, async () => { const r = await api('products/' + p.id + '/caption', {}); f.caption.value = typed[p.id + 'c'] = r.caption; });
+  const save = el('button', 'บันทึก', row);
+  save.onclick = () => act(save, async () => {
+    await send('edit', { product_id: p.id, ...Object.fromEntries(Object.entries(f).map(([k, i]) => [k, i.value])) }, 'บันทึกแล้ว');
+    for (const k of 'npufc') delete typed[p.id + k];
+  });
+}
 function renderWaiting() {
   const list = $('waiting');
   list.replaceChildren();
@@ -82,11 +125,12 @@ function renderWaiting() {
     const li = el('li', '', list, 'ask');
     thumb(p, li);
     el('strong', p.name, li);
+    gallery(p, li);
     chips(p, li);
     if (p.facts) el('small', p.facts, li);
     const tools = el('div', '', li, 'actions');
-    if (p.product_url) link('เปิดสินค้านี้ใน Shopee', p.product_url, tools);
-    else link('ค้นใน Shopee', 'https://shopee.co.th/search?keyword=' + encodeURIComponent(p.name), tools);
+    if (p.product_url) link('หน้าสินค้า', p.product_url, tools);
+    link('ค้นชื่อนี้ใน Shopee', 'https://shopee.co.th/search?keyword=' + encodeURIComponent(p.name), tools);
     uploader(p, tools);
     const copy = el('button', 'คัดลอกชื่อ', tools, 'quiet');
     copy.onclick = () => act(copy, async () => { await navigator.clipboard.writeText(p.name); say('คัดลอกแล้ว'); });
@@ -98,15 +142,14 @@ function renderWaiting() {
       return i;
     };
     const url = field('url', 'วางลิงก์ affiliate (https://)');
-    const img = field('img', 'ลิงก์รูปสินค้า (ไม่ใส่ก็ได้ ระบบหาให้)');
     const row = el('div', '', li, 'actions');
     const skip = el('button', 'ไม่เอาสินค้านี้', row, 'quiet');
     skip.onclick = () => act(skip, () => send('skip', { product_id: p.id }, 'ข้ามแล้ว'));
     const save = el('button', 'บันทึกลิงก์', row);
     save.onclick = () => act(save, async () => {
       if (!url.value) throw Error('วางลิงก์ก่อน');
-      await send('link', { product_id: p.id, url: url.value, image_url: img.value }, 'บันทึกแล้ว เข้าคิวโพสต์');
-      delete typed[p.id + 'url']; delete typed[p.id + 'img'];
+      await send('link', { product_id: p.id, url: url.value }, 'บันทึกแล้ว เข้าคิวโพสต์');
+      delete typed[p.id + 'url'];
     });
   }
   empty(list, 'ยังไม่มีสินค้าที่รอลิงก์');
@@ -126,11 +169,13 @@ function render(force) {
   // do not rebuild the form while the user is typing in it
   if (force || !$('waiting').contains(document.activeElement)) renderWaiting();
 
+  if (force || !$('queued').contains(document.activeElement)) {
   $('queued').replaceChildren();
-  for (const p of shown(data.queued)) { const li = el('li', '', $('queued')); thumb(p, li); el('strong', p.name, li); chips(p, li); const row = el('div', '', li, 'actions');
+  for (const p of shown(data.queued)) { const li = el('li', '', $('queued')); thumb(p, li); el('strong', p.name, li); gallery(p, li); chips(p, li); editor(p, li); const row = el('div', '', li, 'actions');
     uploader(p, row);
     const cancel = el('button', 'ยกเลิกโพสต์นี้', row, 'quiet');
     cancel.onclick = () => act(cancel, async () => { if (confirm('เอา "' + p.name + '" ออกจากคิว?')) await send('skip', { product_id: p.id }, 'ยกเลิกแล้ว'); });
+  }
   }
   $('queued-title').hidden = !shown(data.queued).length;
 
@@ -200,7 +245,7 @@ function renderNext() {
 }
 
 refresh(true).catch(e => say(e.message));
-$('find').onclick = () => act($('find'), async () => { say('กำลังหาสินค้า อาจใช้เวลา 1-2 นาที'); await send('find', { category: filter }, filter ? 'ค้นหาในหมวด ' + filter + ' เสร็จแล้ว' : 'ค้นหาเสร็จแล้ว'); });
+$('find').onclick = () => act($('find'), async () => { say('กำลังหาสินค้า อาจใช้เวลา 1-2 นาที'); await send('find', { category: filter, keyword: $('keyword').value }, filter ? 'ค้นหาในหมวด ' + filter + ' เสร็จแล้ว' : 'ค้นหาเสร็จแล้ว'); });
 $('postnow').onclick = () => act($('postnow'), async () => {
   if (!confirm('ให้ AI โพสต์สินค้าขึ้นเพจ Facebook ตอนนี้เลยใช่ไหม? ข้ามเวลารอและโควตาต่อวัน')) return;
   say('กำลังให้ AI เขียนแคปชันและโพสต์ อาจใช้เวลาครึ่งนาที');

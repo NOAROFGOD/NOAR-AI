@@ -6,7 +6,7 @@ import { posts, publishFacebook } from './posts.js';
 import { fbReady } from './facebook.js';
 import { checkClaims } from './claims.js';
 import { Fail } from './fail.js';
-import { serveImage, saveUpload } from './store.js';
+import { serveImage, saveUpload, ensure } from './store.js';
 import { withFb, saveFb, logoutFb } from './settings.js';
 import { SECURITY_HEADERS, hit, tooMany, isExpensive, readText, audit, cleanup } from './guard.js';
 
@@ -191,6 +191,8 @@ async function route(req, env) {
 
   if (res === 'health' && m === 'GET' && !id) return health(env);
   if (res === 'img' && m === 'GET' && /^\d{1,12}$/.test(id || '')) return serveImage(db, id);
+  if (res === 'photo' && m === 'GET' && /^\d{1,12}$/.test(id || '')) return serveImage(db, id, true);
+  if (res === 'photo' && m === 'POST' && /^\d{1,12}$/.test(id || '')) { await ensure(db); await db.prepare('DELETE FROM product_photos WHERE id=?').bind(id).run(); return json({ ok: true }); }
   if (res === 'upload' && m === 'POST' && /^\d{1,12}$/.test(id || '')) {
     let data;
     try { data = JSON.parse(await readText(req, 1600000)).data; } catch (e) { if (e instanceof Fail) throw e; throw new Fail(400, 'JSON ไม่ถูกต้อง'); }

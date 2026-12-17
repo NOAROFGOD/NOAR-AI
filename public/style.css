@@ -79,3 +79,19 @@ main{padding:12px 16px 96px}
 .next button{flex:none}
 .thumb{width:64px;height:64px;object-fit:cover;border-radius:10px}
 #times,#fb-off input{display:block;width:100%;margin-bottom:8px}
+
+/* minimal */
+:root{--bg:#0e1110;--panel:#161b19;--line:#262e2b;--ink:#eef3f1;--mute:#8d9b96;--accent:#5fd6a4;--on:#06170f}
+body::before,body::after{display:none}
+h1{font-size:20px;text-shadow:none;margin-bottom:14px}h2{font-size:14px;margin:22px 0 8px}
+input,select,textarea,button{min-height:32px;font-size:13px;border-radius:8px;padding:5px 10px;box-shadow:none}
+input:focus,textarea:focus{box-shadow:none}
+button{background:var(--accent);border-radius:99px;padding:4px 12px;font-weight:500}
+button.quiet{background:transparent;border-color:var(--line)}
+.actions{gap:6px}.actions a{font-size:13px}
+#keyword,.edit input,.edit textarea{display:block;width:100%;margin-bottom:6px}
+textarea{font-family:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);min-height:72px}
+.edit summary{cursor:pointer;font-size:13px;color:var(--accent);margin:6px 0}
+.gallery{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.gallery .shot{padding:0;width:52px;height:52px;border-radius:8px;overflow:hidden;background:none}
+.shot img{width:100%;height:100%;object-fit:cover}

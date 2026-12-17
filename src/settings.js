@@ -23,12 +23,13 @@ export async function saveFb(env, body) {
   };
   // a user token lists its pages; then use that page's own token
   const pages = (await graph('me/accounts?fields=id,name,access_token&limit=100')).data || [];
-  let page = pages.find(p => p.id === pageId) || (pages.length === 1 ? pages[0] : null);
+  let page = pageId ? pages.find(p => p.id === pageId) : (pages.length === 1 ? pages[0] : null);
   if (!page && pages.length) throw new Fail(400, 'เลือกเพจโดยใส่ Page ID: ' + pages.slice(0, 8).map(p => `${p.name} = ${p.id}`).join(', '));
   if (!page) {
     // only a Page has "category", so a personal profile is refused here
     const me = await graph('me?fields=id,name,category');
     if (!me.id) throw new Fail(400, 'Token นี้ไม่ใช่ของเพจ: ' + String(me.error?.message || '').slice(0, 120));
+    if (pageId && pageId !== me.id) throw new Fail(400, `Page ID ไม่ตรงกับ Token (Token นี้เป็นของ ${me.id}) เว้นช่อง Page ID ว่างได้`);
     page = { ...me, access_token: token };
   }
   const name = String(page.name || '').slice(0, 100);

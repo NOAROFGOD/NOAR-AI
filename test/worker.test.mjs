@@ -548,7 +548,7 @@ test('AI picture is shown and uploaded; posting times, and clearing the lists', 
   assert.equal((await tick(e, fakeDeps, { now: noon })).skipped, 'waiting'); // 12:00 is not a chosen time
   await post('times', { times: '12:00' });
   assert.equal((await tick(e, fakeDeps, { now: noon })).status, 'posted');
-  assert.ok(body instanceof FormData && body.get('caption').includes('AI'));
+  assert.ok(body.get('message').includes('AI') && body.has('attached_media[2]'));
   let s = await pilot(e);
   assert.equal((await call(e, s.results[0].image_url.slice(5))).headers.get('content-type'), 'image/jpeg');
   await post('clear', { what: 'results' });

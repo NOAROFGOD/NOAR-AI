@@ -16,8 +16,7 @@ binding = "AI"
 AI_MODEL = "@cf/deepseek-ai/deepseek-v4.1-flash-1214"
 # ตรวจเวอร์ชันล่าสุดที่เอกสาร Meta Graph API แล้วแก้ที่นี่
 FB_API_VERSION = "v27.0"
-# Page ID ของเพจ (ไม่ใช่ความลับ); Token เก็บเป็น secret FB_PAGE_TOKEN
-FB_PAGE_ID = "61597638450932"
+# Page ID และ Page Token ให้ผู้ใช้กรอกเองที่หน้า Service (มีผลทันที ไม่ต้อง deploy)
 
 [[d1_databases]]
 binding = "DB"
