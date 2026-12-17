@@ -56,16 +56,23 @@ export const isShopeeListing = v => {
 
 // Specific Shopee listings for a topic, so the owner can open the exact product instead of guessing from a vague name.
 export async function searchShopee(env, topic) {
-  const res = await fetch('https://api.tavily.com/search', {
-    method: 'POST', signal: AbortSignal.timeout(20000),
-    headers: { authorization: 'Bearer ' + env.TAVILY_API_KEY, 'content-type': 'application/json' },
-    body: JSON.stringify({ query: topic + ' Shopee', max_results: 10, search_depth: 'basic', include_domains: ['shopee.co.th'] })
-  });
-  if (!res.ok) throw new Error('shopee search ' + res.status);
+  // several wordings of the same topic find many more real product pages than one query
+  const ask = async query => {
+    const res = await fetch('https://api.tavily.com/search', {
+      method: 'POST', signal: AbortSignal.timeout(20000),
+      headers: { authorization: 'Bearer ' + env.TAVILY_API_KEY, 'content-type': 'application/json' },
+      body: JSON.stringify({ query, max_results: 20, search_depth: 'advanced', include_domains: ['shopee.co.th'] })
+    });
+    if (!res.ok) throw new Error('shopee search ' + res.status);
+    return (await res.json()).results || [];
+  };
+  const done = await Promise.allSettled([topic + ' Shopee', 'ซื้อ ' + topic + ' ราคา', topic + ' ยี่ห้อ รุ่น ยอดนิยม'].map(ask));
+  if (done.every(d => d.status === 'rejected')) throw done[0].reason;
   const seen = new Set();
-  return ((await res.json()).results || []).flatMap(r => {
+  return done.flatMap(d => d.value || []).flatMap(r => {
     if (!isShopeeListing(r.url) || seen.has(r.url)) return [];
     seen.add(r.url);
-    return [{ title: String(r.title || '').slice(0, 300), url: r.url, text: String(r.content || '').slice(0, 600) }];
+    const title = String(r.title || '').replace(/\s*[|\-–]\s*Shopee.*$/i, '').trim().slice(0, 300);
+    return [{ title, url: r.url, text: String(r.content || '').slice(0, 600) }];
   });
 }

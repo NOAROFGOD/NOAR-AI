@@ -553,7 +553,7 @@ test('AI picture is shown and uploaded; posting times, and clearing the lists', 
   assert.equal((await call(e, s.results[0].image_url.slice(5))).headers.get('content-type'), 'image/jpeg');
   await post('clear', { what: 'results' });
   s = await post('clear', { what: 'logs' });
-  assert.deepEqual([s.results.length, s.logs.length, s.published], [0, 0, 1]);
+  assert.deepEqual([s.results.length, s.logs.length, s.published], [0, 0, 0]);
 });
 
 test('uploaded photo is posted instead of an AI picture, without the AI label', async t => {

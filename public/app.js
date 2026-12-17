@@ -127,7 +127,11 @@ function render(force) {
   if (force || !$('waiting').contains(document.activeElement)) renderWaiting();
 
   $('queued').replaceChildren();
-  for (const p of shown(data.queued)) { const li = el('li', '', $('queued')); thumb(p, li); el('strong', p.name, li); chips(p, li); uploader(p, el('div', '', li, 'actions')); }
+  for (const p of shown(data.queued)) { const li = el('li', '', $('queued')); thumb(p, li); el('strong', p.name, li); chips(p, li); const row = el('div', '', li, 'actions');
+    uploader(p, row);
+    const cancel = el('button', 'ยกเลิกโพสต์นี้', row, 'quiet');
+    cancel.onclick = () => act(cancel, async () => { if (confirm('เอา "' + p.name + '" ออกจากคิว?')) await send('skip', { product_id: p.id }, 'ยกเลิกแล้ว'); });
+  }
   $('queued-title').hidden = !shown(data.queued).length;
 
   $('results').replaceChildren();
