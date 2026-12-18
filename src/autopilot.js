@@ -2,7 +2,7 @@
 // Safety rails that stay on: claim check without force, daily cap, cooldown per product, failure cap, auto-pause, lock.
 import { Fail } from './fail.js';
 import { checkClaims } from './claims.js';
-import { fbReady } from './facebook.js';
+import { fbReady, savedUsage } from './facebook.js';
 import { publishFacebook } from './posts.js';
 import { searchShopee, isShopeeListing, webImages } from './search.js';
 import { ensure, getSetting, setSetting, slots, parseTimes, makeImage, bytes } from './store.js';
@@ -337,7 +337,7 @@ export async function overview(env) {
   return {
     now: Date.now(), next: await nextPost(env, cfg),
     page: fbReady(env) ? { id: String(env.FB_PAGE_ID).trim(), name: env.FB_PAGE_NAME || '' } : null,
-    categories: CATEGORIES, enabled: !!cfg.enabled, busy: !!cfg.busy, per_day: cfg.per_day, note: cfg.note,
+    usage: await savedUsage(db), categories: CATEGORIES, enabled: !!cfg.enabled, busy: !!cfg.busy, per_day: cfg.per_day, note: cfg.note,
     ready: { ai: !!env.AI, search: !!env.TAVILY_API_KEY, facebook: fbReady(env) },
     priceRange, times, waiting: (await all(WAITING.replace('product_url,', 'product_url,image_url,'))).map(withPic),
     queued: (await all(CANDIDATES)).map(withPic),
@@ -397,6 +397,25 @@ export async function autopilotApi(env, m, id, deps, body) {
     await ensure(db);
     if (caption) await db.prepare('INSERT OR REPLACE INTO product_captions(product_id,caption) VALUES(?,?)').bind(b.product_id, caption).run();
     else await db.prepare('DELETE FROM product_captions WHERE product_id=?').bind(b.product_id).run();
+  } else if (id === 'manual') {
+    // the owner's own product: name, link, caption, photos. Created hidden (skipped=1) until the photos are uploaded, see 'ready'.
+    const b = await body(), name = String(b.name || '').trim().slice(0, 120), caption = String(b.caption || '').trim().slice(0, 4000);
+    const price = b.price === '' || b.price == null ? null : Number(b.price);
+    if (name.length < 2) throw new Fail(400, 'ใส่ชื่อสินค้า');
+    if (price != null && !(price >= 0 && price < 1e7)) throw new Fail(400, 'ราคาไม่ถูกต้อง');
+    const url = https(b.url);
+    const warn = caption ? checkClaims(caption, name + ' ' + (price ?? '')) : [];
+    if (warn.length) throw new Fail(409, 'แคปชันมีข้อความเสี่ยง: ' + warn.slice(0, 3).join(' | '));
+    await ensure(db);
+    const row = await db.prepare("INSERT INTO products(name,facts,category,source,affiliate_url,price,skipped) VALUES(?,?,?,'manual',?,?,1) RETURNING id")
+      .bind(name, '', normalizeCat(b.category, name), url, price).first();
+    if (caption) await db.prepare('INSERT OR REPLACE INTO product_captions(product_id,caption) VALUES(?,?)').bind(row.id, caption).run();
+    return [{ ...await overview(env), created: row.id }];
+  } else if (id === 'ready') {
+    const b = await body();
+    const p = await db.prepare("SELECT id FROM products WHERE id=? AND source='manual' AND skipped=1 AND NULLIF(affiliate_url,'') IS NOT NULL").bind(b.product_id ?? null).first();
+    if (!p) throw new Fail(404, 'ไม่พบสินค้า');
+    await db.prepare('UPDATE products SET skipped=0 WHERE id=?').bind(p.id).run();
   } else if (id === 'link' || id === 'skip') {
     const b = await body();
     if (!await db.prepare('SELECT 1 FROM products WHERE id=?').bind(b.product_id ?? null).first()) throw new Fail(404, 'ไม่พบสินค้า');

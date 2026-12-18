@@ -3,7 +3,7 @@ import { studio } from './studio.js';
 import { auto, runDue } from './auto.js';
 import { autopilotApi, tick, refill } from './autopilot.js';
 import { posts, publishFacebook } from './posts.js';
-import { fbReady } from './facebook.js';
+import { fbReady, checkUsage } from './facebook.js';
 import { checkClaims } from './claims.js';
 import { Fail } from './fail.js';
 import { serveImage, saveUpload, ensure } from './store.js';
@@ -198,6 +198,7 @@ async function route(req, env) {
     try { data = JSON.parse(await readText(req, 1600000)).data; } catch (e) { if (e instanceof Fail) throw e; throw new Fail(400, 'JSON ไม่ถูกต้อง'); }
     return json(await saveUpload(db, id, data));
   }
+  if (res === 'facebook' && m === 'POST' && id === 'usage') return json({ usage: await checkUsage(env) });
   if (res === 'facebook' && m === 'POST' && id === 'logout') return json(await logoutFb(env));
   if (res === 'facebook' && m === 'POST' && !id) return json(await saveFb(env, body));
   if (res === 'products') {

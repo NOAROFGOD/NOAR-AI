@@ -25,15 +25,45 @@
         <div><dt>รอโพสต์</dt><dd id="n-queued">0</dd></div>
       </dl>
       <div class="next" id="next"><div><small>โพสต์ถัดไป</small><strong id="next-time">-</strong><small id="next-why"></small></div><button id="postnow">โพสต์เลย</button></div>
-      <div id="filters" class="filters" role="group" aria-label="กรองตามหมวดสินค้า"></div>
-      <div class="head"><h2>สินค้าที่รอลิงก์</h2><button id="find" class="quiet">ค้นหาสินค้า</button></div>
-      <input id="keyword" placeholder="พิมพ์สินค้าที่ต้องการ เช่น หม้อทอดไร้น้ำมัน" aria-label="คำค้นสินค้า">
-      <select id="price" aria-label="ช่วงราคา"><option value="">ทุกราคา</option><option value="1-300">ไม่เกิน 300 บาท</option><option value="300-1000">300–1,000 บาท</option><option value="1000-3000">1,000–3,000 บาท</option><option value="3000-100000">3,000 บาทขึ้นไป</option></select>
-      <ul id="waiting"></ul>
-      <h2 id="queued-title" hidden>รอโพสต์</h2>
-      <ul id="queued"></ul>
-      <div class="head"><h2>โพสต์ที่เผยแพร่แล้ว</h2><button id="clear-results" class="quiet">เคลียร์</button></div>
-      <ul id="results"></ul>
+      <button id="auto-find" class="cat wide">ให้ AI เลือกหมวดให้</button>
+      <div id="cats" class="cats" role="group" aria-label="หมวดสินค้าที่ต้องการให้ AI หา"></div>
+      <details class="more"><summary>ตัวเลือกการค้นหา</summary>
+        <input id="keyword" placeholder="หรือพิมพ์ชื่อสินค้า เช่น หม้อทอดไร้น้ำมัน" aria-label="คำค้นสินค้า">
+        <div class="actions">
+          <select id="price" aria-label="ช่วงราคา"><option value="">ทุกราคา</option><option value="1-300">ไม่เกิน 300 บาท</option><option value="300-1000">300–1,000 บาท</option><option value="1000-3000">1,000–3,000 บาท</option><option value="3000-100000">3,000 บาทขึ้นไป</option></select>
+          <button id="find" class="quiet">ค้นหาด้วยคำนี้</button>
+        </div>
+      </details>
+
+      <div id="waiting-box" hidden>
+        <h2>สินค้าที่รอลิงก์</h2>
+        <ul id="waiting"></ul>
+      </div>
+
+      <details id="manual" class="fold">
+        <summary><span>ทำเอง</span><small>แนบรูป แคปชัน และลิงก์เอง</small></summary>
+        <div class="fold-body">
+          <input id="m-name" placeholder="ชื่อสินค้า" aria-label="ชื่อสินค้า" autocomplete="off">
+          <div class="actions"><select id="m-cat" aria-label="หมวดสินค้า"></select><input id="m-price" inputmode="decimal" placeholder="ราคา (ไม่ใส่ก็ได้)" aria-label="ราคา" autocomplete="off"></div>
+          <input id="m-url" type="url" placeholder="วางลิงก์ affiliate (https://)" aria-label="ลิงก์ affiliate" autocomplete="off">
+          <textarea id="m-caption" placeholder="แคปชัน (เว้นว่าง = AI เขียนตอนโพสต์)" aria-label="แคปชัน"></textarea>
+          <div id="m-shots" class="gallery"></div>
+          <input id="m-file" type="file" accept="image/*" multiple hidden>
+          <div class="actions"><button id="m-pick" class="quiet">+ แนบรูป</button><button id="m-save">บันทึก รอ AI โพสต์</button></div>
+        </div>
+      </details>
+
+      <details id="queued-box" class="fold">
+        <summary><span>รอโพสต์</span><b id="c-queued">0</b></summary>
+        <div class="fold-body"><select id="f-queued" class="filter" aria-label="กรองตามหมวด"></select></div>
+        <ul id="queued"></ul>
+      </details>
+
+      <details id="results-box" class="fold">
+        <summary><span>โพสต์แล้ว</span><b id="c-results">0</b></summary>
+        <div class="fold-body actions"><select id="f-results" class="filter" aria-label="กรองตามหมวด"></select><button id="clear-results" class="quiet">เคลียร์</button></div>
+        <ul id="results"></ul>
+      </details>
     </section>
     <section id="service" hidden>
       <h1>Service</h1>
@@ -52,6 +82,9 @@
       <div id="fb-on" hidden>
         <p><strong id="fb-name"></strong><br><small id="fb-page"></small></p>
         <div class="actions"><button id="fb-out" class="quiet">ออกจากระบบเพจ</button></div>
+        <h2>การใช้งานโควตา Meta (ต่อชั่วโมง)</h2>
+        <ul id="usage"></ul>
+        <div class="actions"><button id="usage-check" class="quiet">เช็กตอนนี้</button><small id="usage-at"></small></div>
       </div>
       <div id="fb-off">
       <input id="fb-id" inputmode="numeric" placeholder="Page ID (ไม่ใส่ก็ได้)" aria-label="Page ID" autocomplete="off">

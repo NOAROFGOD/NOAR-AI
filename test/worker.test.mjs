@@ -568,3 +568,26 @@ test('uploaded photo is posted instead of an AI picture, without the AI label', 
   assert.equal(body.get('source').type, 'image/jpeg');
   assert.ok(!body.get('caption').includes('AI'));
 });
+
+test('autopilot: own product stays hidden until ready, then is queued with the owner caption', async t => {
+  mockWorld(t); const e = pilotEnv();
+  assert.equal((await call(e, 'autopilot/manual', 'POST', { name: 'เสื้อยืด', url: 'http://x.example' })).status, 400);
+  assert.equal((await call(e, 'autopilot/manual', 'POST', { name: 'x', url: 'https://s.example/a' })).status, 400);
+  const made = await (await call(e, 'autopilot/manual', 'POST', { name: 'เสื้อยืดคอตตอน', category: 'เสื้อผ้าแฟชั่น', price: '199', url: 'https://s.example/shirt', caption: 'ใส่สบาย ลิงก์ https://s.example/shirt' })).json();
+  assert.deepEqual([made.queued.length, made.waiting.length], [0, 0]); // not visible yet
+  assert.equal((await call(e, 'autopilot/ready', 'POST', { product_id: 9999 })).status, 404);
+  const ready = await (await call(e, 'autopilot/ready', 'POST', { product_id: made.created })).json();
+  assert.deepEqual([ready.queued.length, ready.queued[0].cat, ready.queued[0].caption.startsWith('ใส่สบาย')], [1, 'เสื้อผ้าแฟชั่น', true]);
+});
+
+test('facebook usage: reads Meta usage headers into percentages and keeps them', async t => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ id: '1' }, { headers: {
+    'x-app-usage': JSON.stringify({ call_count: 28, total_time: 25, total_cputime: 40 }),
+    'x-business-use-case-usage': JSON.stringify({ 1: [{ type: 'pages', call_count: 5, total_cputime: 2, total_time: 3, estimated_time_to_regain_access: 0 }] }) } }));
+  const e = pilotEnv();
+  const r = await (await call(e, 'facebook/usage', 'POST', {})).json();
+  assert.deepEqual([r.usage.app.total_cputime, r.usage.buc.type, r.usage.buc.call_count, r.usage.page], [40, 'pages', 5, undefined]);
+  assert.equal((await pilot(e)).usage.app.call_count, 28);
+  const none = pilotEnv({ FB_PAGE_TOKEN: '' });
+  assert.equal((await call(none, 'facebook/usage', 'POST', {})).status, 503);
+});

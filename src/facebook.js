@@ -1,5 +1,6 @@
 // Posts to a Facebook Page through the Graph API. Page token stays in a secret and is sent in a header.
 import { Fail } from './fail.js';
+import { getSetting, setSetting, ensure } from './store.js';
 
 export const fbReady = env => !!(String(env.FB_PAGE_ID || '').trim() && String(env.FB_PAGE_TOKEN || '').trim());
 
@@ -42,6 +43,7 @@ export async function postToFacebook(env, { text, imageUrl, imageBytes, images }
       method: 'POST', signal: AbortSignal.timeout(30000),
       headers: { authorization: 'Bearer ' + token }, body: form });
     data = await res.json();
+    await keep(env, res.headers).catch(console.error);
   } catch (e) { console.error(e); cause = e?.name === 'TimeoutError' ? 'timeout' : 'เชื่อมต่อ Facebook ไม่ได้: ' + String(e?.message || e?.name || 'unknown').slice(0, 80); }
   const id = data.post_id || data.id;
   if (!res?.ok || !id) {
@@ -53,4 +55,40 @@ export async function postToFacebook(env, { text, imageUrl, imageBytes, images }
     throw e;
   }
   return { id, url: 'https://www.facebook.com/' + id };
+}
+
+// Meta reports how close the app/Page is to its hourly limit in response headers (percent of allowance, 100 = throttled).
+// The numbers are only sent once enough calls were made, so a missing header is normal.
+const KEYS = ['call_count', 'total_time', 'total_cputime'];
+const part = o => o && typeof o === 'object' ? Object.fromEntries(KEYS.map(k => [k, Math.min(999, Math.max(0, Number(o[k]) || 0))])) : null;
+export function usageFrom(headers) {
+  const read = n => { try { const v = JSON.parse(headers.get(n) || ''); return v && typeof v === 'object' ? v : null; } catch { return null; } };
+  const buc = read('x-business-use-case-usage');
+  const first = buc ? Object.values(buc).flat().find(x => x && typeof x === 'object') : null;
+  const out = { app: part(read('x-app-usage')), page: part(read('x-page-usage')), buc: part(first) };
+  if (out.buc) { out.buc.type = String(first.type || '').slice(0, 30); out.buc.wait = Number(first.estimated_time_to_regain_access) || 0; }
+  return out;
+}
+async function keep(env, headers) {
+  const got = usageFrom(headers);
+  if (!got.app && !got.page && !got.buc) return;
+  await ensure(env.DB);
+  let old = {}; try { old = JSON.parse(await getSetting(env.DB, 'fb_usage')) || {}; } catch { /* start fresh */ }
+  await setSetting(env.DB, 'fb_usage', JSON.stringify({ ...old, ...Object.fromEntries(Object.entries(got).filter(([, v]) => v)), at: Date.now() }));
+}
+export async function savedUsage(db) {
+  await ensure(db);
+  try { return JSON.parse(await getSetting(db, 'fb_usage')) || null; } catch { return null; }
+}
+// One small read-only call with the Page token, only to get the usage headers.
+export async function checkUsage(env) {
+  if (!fbReady(env)) throw new Fail(503, 'ยังไม่ได้เชื่อมต่อเพจ');
+  const token = String(env.FB_PAGE_TOKEN).trim(), pageId = String(env.FB_PAGE_ID).trim();
+  if (!/^[\x21-\x7E]+$/.test(token) || !/^\d+$/.test(pageId)) throw new Fail(503, 'Page ID หรือ Token ไม่ถูกต้อง');
+  let res;
+  try { res = await fetch(`https://graph.facebook.com/${env.FB_API_VERSION}/${pageId}?fields=id`, { signal: AbortSignal.timeout(15000), headers: { authorization: 'Bearer ' + token } }); }
+  catch (e) { console.error(e); throw new Fail(502, 'เชื่อมต่อ Facebook ไม่ได้'); }
+  await keep(env, res.headers).catch(console.error);
+  if (!res.ok) throw new Fail(502, 'Facebook ตอบกลับสถานะ ' + res.status + ' ตรวจ Token ของเพจ');
+  return await savedUsage(env.DB);
 }
