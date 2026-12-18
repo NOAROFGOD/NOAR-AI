@@ -193,14 +193,17 @@ async function pipeline(env, deps, now, run) {
   // two products, two captions each: the claim check is never bypassed
   let picked = null, warn = [];
   outer: for (const p of [first, ...short.filter(x => x.id !== first.id)].slice(0, 2)) {
-    for (const tone of ['เป็นกันเอง', 'กระชับ']) {
+    for (const [rank, tone] of ['เป็นกันเอง', 'กระชับ'].entries()) {
       await ensure(db);
       const mine = (await db.prepare('SELECT caption FROM product_captions WHERE product_id=?').bind(p.id).first())?.caption;
-      let text = mine ? (mine.includes(p.link) ? mine : `${mine}\n\n${p.link}`) : await deps.caption(env, { ...p, affiliate_url: p.link }, tone);
+      let text, meta = null;
+      if (mine) text = mine.includes(p.link) ? mine : `${mine}\n\n${p.link}`;
+      else if (deps.compose) ({ text, meta } = await deps.compose(env, { ...p, affiliate_url: p.link }, tone, rank)); // marketing engine; it falls back to the original writer itself
+      else text = await deps.caption(env, { ...p, affiliate_url: p.link }, tone);
       // the owner's own caption gets hashtags too, unless they wrote some
       if (mine && deps.tags && !/#\S/.test(mine)) { const t = await deps.tags(env, p).catch(() => ''); if (t) text += `\n\n${t}`; }
       warn = checkClaims(text, [p.name, p.price, p.facts].join(' '));
-      if (!warn.length) { picked = { p, text }; break outer; }
+      if (!warn.length) { picked = { p, text, meta }; break outer; }
     }
   }
   if (!picked) throw new Fail(409, 'แคปชันที่ AI เขียนไม่ผ่านการตรวจ: ' + warn.slice(0, 3).join(' | '));
@@ -217,7 +220,7 @@ async function pipeline(env, deps, now, run) {
     try {
       const first = (await db.prepare('SELECT data FROM product_images WHERE product_id=?').bind(picked.p.id).first())?.data || await makeImage(env, deps.chat, picked.p);
       if (first) pics = [first];
-      for (const angle of [', close-up detail shot', ', in a cozy home setting']) {
+      for (const angle of picked.meta?.visual?.ai_angles || [', close-up detail shot', ', in a cozy home setting']) {
         const extra = await makeImage(env, deps.chat, picked.p, angle);
         if (extra) pics.push(extra);
       }
@@ -232,6 +235,8 @@ async function pipeline(env, deps, now, run) {
       image = null;
       r = await publishFacebook(env, db, d.id, {});
     }
+    // history for anti-repetition and learning; a failure here must never undo or hide a post that is already live
+    try { await deps.record?.(env, d.id, picked.p, picked.meta, !image ? 'none' : own.length ? 'owner_photo' : web.length ? 'web_image' : url ? 'link_image' : 'ai_illustration'); } catch (e) { console.error(e); }
     return { status: 'posted', post_url: r.post_url, message: `โพสต์ "${picked.p.name}" แล้ว${image ? ' พร้อมรูป' : ' (ไม่มีรูป)'}` };
   } catch (e) {
     await db.prepare('DELETE FROM drafts WHERE id=?').bind(d.id).run();

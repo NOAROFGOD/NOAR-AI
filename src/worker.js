@@ -6,6 +6,8 @@ import { posts, publishFacebook } from './posts.js';
 import { fbReady, checkUsage } from './facebook.js';
 import { checkClaims } from './claims.js';
 import { tagLine } from './hashtags.js';
+import { composeCaption, recordPost, marketingApi } from './marketing.js';
+import { syncMetrics } from './performance.js';
 import { Fail } from './fail.js';
 import { serveImage, saveUpload, ensure } from './store.js';
 import { withFb, saveFb, logoutFb } from './settings.js';
@@ -167,6 +169,10 @@ const TABLES = ['products', 'drafts', 'ai_usage', 'research_results', 'analyses'
 
 // what the autopilot needs from this file (kept here to avoid a circular import)
 const PILOT = { chat, caption, research, readPages, tags: (env, p) => tagLine(chat, env, p) };
+// the marketing engine writes through the same chat(); caption() stays as its safety net
+const MARKETING = { chat, legacy: caption, tags: PILOT.tags };
+PILOT.compose = (env, p, tone, rank) => composeCaption(env, MARKETING, p, tone, rank);
+PILOT.record = recordPost;
 
 // Reports configuration only (true/false), never secret values, and calls no paid API.
 async function health(env) {
@@ -255,6 +261,10 @@ async function route(req, env) {
     const out = await studio(env, chat, m, res, id, action, body);
     if (out) return json(...out);
   }
+  if (res === 'marketing') {
+    const out = await marketingApi(env, MARKETING, m, id, body);
+    if (out) return json(...out);
+  }
   if (res === 'autopilot') {
     const out = await autopilotApi(env, m, id, PILOT, body);
     if (out) return json(...out);
@@ -272,6 +282,7 @@ export default {
     await runDue(env.DB, q => research(env, q));
     if ((await env.DB.prepare('SELECT enabled FROM autopilot WHERE id=1').first())?.enabled) await refill(env, PILOT).catch(console.error);
     await tick(env, PILOT).catch(console.error);
+    await syncMetrics(env).catch(console.error); // numbers for the learning engine; skipped quietly when Facebook is not connected
   },
   async fetch(req, env) {
     try {
