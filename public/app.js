@@ -100,14 +100,10 @@ function uploader(p, parent) {
 const shown = list => filter ? list.filter(p => p.cat === filter) : list;
 function renderFilters() {
   const waitingBy = c => data.waiting.filter(p => p.cat === c).length;
-  const box = $('cats');
-  if (!box.children.length) {
-    for (const c of data.categories.filter(c => c !== 'อื่นๆ')) {
-      const b = el('button', c, box, 'cat'); b.dataset.cat = c;
-      b.onclick = () => search(c, '');
-    }
-  }
-  for (const b of box.children) { b.querySelector('b')?.remove(); const n = waitingBy(b.dataset.cat); if (n) el('b', n, b); }
+  const pick = $('cat-pick'), chosen = pick.value;
+  pick.replaceChildren(new Option('เลือกหมวดสินค้า', ''));
+  for (const c of data.categories.filter(c => c !== 'อื่นๆ')) { const n = waitingBy(c); pick.add(new Option(n ? c + ' · รอลิงก์ ' + n : c, c)); }
+  pick.value = chosen;
   for (const id of ['f-queued', 'f-results', 'm-cat']) {
     const sel = $(id);
     if (!sel.options.length) for (const c of id === 'm-cat' ? data.categories : ['', ...data.categories]) sel.add(new Option(c || 'ทุกหมวด', c));
@@ -121,7 +117,7 @@ let searching = false;
 async function search(category, keyword) {
   if (searching) return;
   searching = true;
-  const all = [...document.querySelectorAll('#cats button, #auto-find, #find')];
+  const all = [...document.querySelectorAll('#cat-go, #auto-find, #find, #cat-pick')];
   all.forEach(b => { b.disabled = true; });
   try { say('กำลังหาสินค้า อาจใช้เวลา 1-2 นาที'); await send('find', { category, keyword, price: $('price').value }, keyword ? 'ค้นหาเสร็จแล้ว' : category ? 'ค้นหาในหมวด ' + category + ' เสร็จแล้ว' : 'ค้นหาเสร็จแล้ว'); }
   catch (e) { say(e.message); }
@@ -206,9 +202,8 @@ function renderWaiting() {
 
 function render(force) {
   const { ready } = data;
-  $('n-published').textContent = data.published;
-  $('n-waiting').textContent = data.waiting.length;
-  $('n-queued').textContent = data.queued.length;
+  document.querySelector('.stats').classList.remove('loading');
+  countTo($('n-published'), data.published); countTo($('n-waiting'), data.waiting.length); countTo($('n-queued'), data.queued.length);
   skew = data.now - Date.now();
   renderNext();
   renderFilters();
@@ -218,6 +213,7 @@ function render(force) {
   // do not rebuild the form while the user is typing in it
   if (force || !$('waiting').contains(document.activeElement)) renderWaiting();
   $('waiting-box').hidden = !data.waiting.length;
+  $('c-waiting').textContent = data.waiting.length;
   $('c-queued').textContent = data.queued.length;
   $('c-results').textContent = data.results.length;
 
@@ -256,11 +252,14 @@ function render(force) {
     $('fb-name').textContent = data.page.name || 'เชื่อมต่อแล้ว (ตั้งค่าจากเซิร์ฟเวอร์)';
     $('fb-page').textContent = 'Page ID ' + data.page.id;
   }
+  $('usage-box').hidden = !data.page;
   if (data.page) renderUsage();
   $('ready').replaceChildren();
   for (const [ok, name, fix] of [[ready.ai, 'Workers AI', 'ผูก [ai] ใน wrangler.toml'], [ready.search, 'ค้นเว็บและหารูป', 'ตั้ง secret TAVILY_API_KEY'], [ready.facebook, 'Facebook Page', 'ใส่ Page ID และ Token ด้านล่าง']]) {
     el('li', name + (ok ? ': พร้อม' : ': ยังไม่พร้อม (' + fix + ')'), $('ready'), 'log' + (ok ? '' : ' bad'));
   }
+  $('c-ready').textContent = [ready.ai, ready.search, ready.facebook].filter(Boolean).length + '/3';
+  $('c-logs').textContent = data.logs.length;
   $('logs').replaceChildren();
   for (const l of data.logs) {
     const li = el('li', '', $('logs'), 'log' + (l.ok ? '' : ' bad'));
@@ -276,6 +275,12 @@ function route() {
   for (const a of document.querySelectorAll('nav a')) {
     if (a.hash === '#' + page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   }
+  slide();
+  scrollTo({ top: 0 });
+}
+function slide() {
+  const cur = document.querySelector('nav a[aria-current]'), pill = document.querySelector('nav .pill');
+  if (cur && pill) { pill.style.width = cur.offsetWidth + 'px'; pill.style.transform = 'translateX(' + cur.offsetLeft + 'px)'; }
 }
 const refresh = async force => { data = await api('autopilot'); render(force); };
 const WHY = { off: 'ระบบหยุดอยู่ เปิดระบบที่แท็บ Service', no_link: 'ยังไม่มีสินค้าที่มีลิงก์ จึงไม่มีอะไรให้โพสต์', no_facebook: 'ยังตั้งค่า Facebook ไม่ครบ ดูที่ Service' };
@@ -301,6 +306,7 @@ function renderNext() {
 refresh(true).catch(e => say(e.message));
 $('find').onclick = () => { if (!$('keyword').value.trim()) return say('พิมพ์ชื่อสินค้าก่อน'); search('', $('keyword').value); };
 $('auto-find').onclick = () => search('', '');
+$('cat-go').onclick = () => { const c = $('cat-pick').value; if (!c) return say('เลือกหมวดก่อน'); search(c, ''); };
 $('postnow').onclick = () => act($('postnow'), async () => {
   if (!confirm('ให้ AI โพสต์สินค้าขึ้นเพจ Facebook ตอนนี้เลยใช่ไหม? ข้ามเวลารอและโควตาต่อวัน')) return;
   say('กำลังให้ AI เขียนแคปชันและโพสต์ อาจใช้เวลาครึ่งนาที');
@@ -357,5 +363,7 @@ $('m-save').onclick = () => act($('m-save'), async () => {
   say('บันทึกแล้ว รอ AI โพสต์');
 });
 addEventListener('hashchange', route);
+addEventListener('resize', slide);
+document.fonts?.ready.then(slide);
 route();
 setInterval(() => { if (!$('app').hidden && !document.hidden) refresh().catch(() => {}); }, 30000);

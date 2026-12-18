@@ -1,6 +1,6 @@
 // Heuristic review aid: flags numbers and risky phrases that the source data does not contain.
 // It cannot prove a text is truthful; the user still has to read it.
-const RISKY = ['ใช้แล้ว', 'ใช้มา', 'ลองแล้ว', 'จากที่ใช้', 'รีวิวจาก', 'การันตี', 'รับประกัน', 'ดีที่สุด', 'อันดับ 1', 'อันดับหนึ่ง', 'ขายดี', 'ส่วนลด', 'ลดราคา', 'ส่งฟรี', 'แถม', 'ของแท้', 'รักษา', 'หายขาด', 'จำนวนจำกัด'];
+export const RISKY = ['ใช้แล้ว', 'ใช้มา', 'ลองแล้ว', 'จากที่ใช้', 'รีวิวจาก', 'การันตี', 'รับประกัน', 'ดีที่สุด', 'อันดับ 1', 'อันดับหนึ่ง', 'ขายดี', 'ส่วนลด', 'ลดราคา', 'ส่งฟรี', 'แถม', 'ของแท้', 'รักษา', 'หายขาด', 'จำนวนจำกัด'];
 
 const normalize = s => String(s).replace(/[๐-๙]/g, d => '๐๑๒๓๔๕๖๗๘๙'.indexOf(d)).replace(/(\d),(?=\d{3})/g, '$1').toLowerCase();
 const numbers = s => s.match(/\d+(\.\d+)?/g) || [];

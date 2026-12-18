@@ -196,7 +196,9 @@ async function pipeline(env, deps, now, run) {
     for (const tone of ['เป็นกันเอง', 'กระชับ']) {
       await ensure(db);
       const mine = (await db.prepare('SELECT caption FROM product_captions WHERE product_id=?').bind(p.id).first())?.caption;
-      const text = mine ? (mine.includes(p.link) ? mine : `${mine}\n\n${p.link}`) : await deps.caption(env, { ...p, affiliate_url: p.link }, tone);
+      let text = mine ? (mine.includes(p.link) ? mine : `${mine}\n\n${p.link}`) : await deps.caption(env, { ...p, affiliate_url: p.link }, tone);
+      // the owner's own caption gets hashtags too, unless they wrote some
+      if (mine && deps.tags && !/#\S/.test(mine)) { const t = await deps.tags(env, p).catch(() => ''); if (t) text += `\n\n${t}`; }
       warn = checkClaims(text, [p.name, p.price, p.facts].join(' '));
       if (!warn.length) { picked = { p, text }; break outer; }
     }

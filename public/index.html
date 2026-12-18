@@ -3,101 +3,145 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <title>NOAR Affiliate</title>
-<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link href="style.css" rel="stylesheet">
 </head>
 <body>
-<canvas id="snow" aria-hidden="true"></canvas>
+<div class="orb" aria-hidden="true"></div>
+<header class="top"><a class="brand" href="#dashboard"><i></i>NOAR</a></header>
+<nav aria-label="เมนูหลัก">
+  <span class="pill" aria-hidden="true"></span>
+  <a href="#dashboard">Dashboard</a>
+  <a href="#service">Service</a>
+</nav>
 <div id="app">
-  <nav>
-    <strong>NOAR</strong>
-    <a href="#dashboard">Dashboard</a>
-    <a href="#service">Service</a>
-  </nav>
   <main>
     <section id="dashboard">
-      <h1>Dashboard</h1>
-      <p id="alert" class="alert" hidden></p>
-      <dl class="figures">
-        <div><dt>โพสต์แล้ว</dt><dd id="n-published">0</dd></div>
-        <div><dt>รอลิงก์จากคุณ</dt><dd id="n-waiting">0</dd></div>
-        <div><dt>รอโพสต์</dt><dd id="n-queued">0</dd></div>
-      </dl>
-      <div class="next" id="next"><div><small>โพสต์ถัดไป</small><strong id="next-time">-</strong><small id="next-why"></small></div><button id="postnow">โพสต์เลย</button></div>
-      <button id="auto-find" class="cat wide">ให้ AI เลือกหมวดให้</button>
-      <div id="cats" class="cats" role="group" aria-label="หมวดสินค้าที่ต้องการให้ AI หา"></div>
-      <details class="more"><summary>ตัวเลือกการค้นหา</summary>
-        <input id="keyword" placeholder="หรือพิมพ์ชื่อสินค้า เช่น หม้อทอดไร้น้ำมัน" aria-label="คำค้นสินค้า">
-        <div class="actions">
-          <select id="price" aria-label="ช่วงราคา"><option value="">ทุกราคา</option><option value="1-300">ไม่เกิน 300 บาท</option><option value="300-1000">300–1,000 บาท</option><option value="1000-3000">1,000–3,000 บาท</option><option value="3000-100000">3,000 บาทขึ้นไป</option></select>
-          <button id="find" class="quiet">ค้นหาด้วยคำนี้</button>
-        </div>
-      </details>
-
-      <div id="waiting-box" hidden>
-        <h2>สินค้าที่รอลิงก์</h2>
-        <ul id="waiting"></ul>
+      <div class="hero rv">
+        <small class="eyebrow">NOAR Affiliate</small>
+        <h1>ภาพรวม<br><span class="grad">ที่เรียบง่าย</span></h1>
+        <p id="alert" class="alert" hidden></p>
       </div>
 
-      <details id="manual" class="fold">
+      <dl class="stats loading rv">
+        <div><dd id="n-published">0</dd><dt>โพสต์แล้ว</dt></div>
+        <div><dd id="n-waiting">0</dd><dt>รอลิงก์จากคุณ</dt></div>
+        <div><dd id="n-queued">0</dd><dt>รอโพสต์</dt></div>
+      </dl>
+
+      <div class="card next rv" id="next">
+        <div><small>โพสต์ถัดไป</small><strong id="next-time">-</strong><small id="next-why"></small></div>
+        <button id="postnow">โพสต์เลย</button>
+      </div>
+
+      <div class="card finder rv">
+        <h2>ให้ AI หาสินค้า</h2>
+        <p class="sub">เลือกหมวดที่สนใจ หรือปล่อยให้ AI เลือกสินค้าที่กำลังเป็นกระแสให้</p>
+        <select id="cat-pick" aria-label="หมวดสินค้าที่ต้องการให้ AI หา"></select>
+        <div class="actions">
+          <button id="cat-go" class="quiet">ค้นหาในหมวดนี้</button>
+          <button id="auto-find">ให้ AI เลือกหมวดให้</button>
+        </div>
+        <details class="more"><summary>ตัวเลือกเพิ่มเติม</summary>
+          <input id="keyword" placeholder="พิมพ์ชื่อสินค้า เช่น หม้อทอดไร้น้ำมัน" aria-label="คำค้นสินค้า">
+          <div class="actions">
+            <select id="price" aria-label="ช่วงราคา"><option value="">ทุกราคา</option><option value="1-300">ไม่เกิน 300 บาท</option><option value="300-1000">300–1,000 บาท</option><option value="1000-3000">1,000–3,000 บาท</option><option value="3000-100000">3,000 บาทขึ้นไป</option></select>
+            <button id="find" class="quiet">ค้นหาด้วยคำนี้</button>
+          </div>
+        </details>
+      </div>
+
+      <details id="waiting-box" class="fold rv" hidden>
+        <summary><span>สินค้าที่รอลิงก์</span><b id="c-waiting">0</b></summary>
+        <ul id="waiting"></ul>
+      </details>
+
+      <details id="manual" class="fold rv">
         <summary><span>ทำเอง</span><small>แนบรูป แคปชัน และลิงก์เอง</small></summary>
         <div class="fold-body">
           <input id="m-name" placeholder="ชื่อสินค้า" aria-label="ชื่อสินค้า" autocomplete="off">
           <div class="actions"><select id="m-cat" aria-label="หมวดสินค้า"></select><input id="m-price" inputmode="decimal" placeholder="ราคา (ไม่ใส่ก็ได้)" aria-label="ราคา" autocomplete="off"></div>
           <input id="m-url" type="url" placeholder="วางลิงก์ affiliate (https://)" aria-label="ลิงก์ affiliate" autocomplete="off">
-          <textarea id="m-caption" placeholder="แคปชัน (เว้นว่าง = AI เขียนตอนโพสต์)" aria-label="แคปชัน"></textarea>
+          <textarea id="m-caption" placeholder="แคปชัน (เว้นว่าง = AI เขียนให้ตอนโพสต์)" aria-label="แคปชัน"></textarea>
           <div id="m-shots" class="gallery"></div>
           <input id="m-file" type="file" accept="image/*" multiple hidden>
           <div class="actions"><button id="m-pick" class="quiet">+ แนบรูป</button><button id="m-save">บันทึก รอ AI โพสต์</button></div>
         </div>
       </details>
 
-      <details id="queued-box" class="fold">
+      <details id="queued-box" class="fold rv">
         <summary><span>รอโพสต์</span><b id="c-queued">0</b></summary>
         <div class="fold-body"><select id="f-queued" class="filter" aria-label="กรองตามหมวด"></select></div>
         <ul id="queued"></ul>
       </details>
 
-      <details id="results-box" class="fold">
+      <details id="results-box" class="fold rv">
         <summary><span>โพสต์แล้ว</span><b id="c-results">0</b></summary>
         <div class="fold-body actions"><select id="f-results" class="filter" aria-label="กรองตามหมวด"></select><button id="clear-results" class="quiet">เคลียร์</button></div>
         <ul id="results"></ul>
       </details>
     </section>
+
     <section id="service" hidden>
-      <h1>Service</h1>
-      <div class="head">
-        <p id="state"></p>
-        <div class="actions">
-          <label>โพสต์ต่อวัน <select id="perday"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
-          <button id="toggle" class="quiet"></button>
+      <div class="hero rv">
+        <small class="eyebrow">NOAR Affiliate</small>
+        <h1>ระบบ<br><span class="grad">ทำงานอัตโนมัติ</span></h1>
+      </div>
+
+      <div class="card status rv">
+        <div><small>สถานะ</small><strong id="state"></strong></div>
+        <button id="toggle" class="quiet"></button>
+      </div>
+
+      <details class="fold rv" open>
+        <summary><span>ความพร้อมของระบบ</span><b id="c-ready">-</b></summary>
+        <ul id="ready"></ul>
+      </details>
+
+      <details class="fold rv">
+        <summary><span>ตารางโพสต์</span><small>เวลาไทย</small></summary>
+        <div class="fold-body">
+          <label class="row">โพสต์ต่อวัน <select id="perday"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+          <input id="times" placeholder="เช่น 09:00, 12:30, 19:00 (เว้นว่าง = อัตโนมัติ)" aria-label="เวลาโพสต์" autocomplete="off">
+          <div class="actions"><button id="times-save">บันทึกเวลา</button></div>
+          <p class="note">AI ใส่แฮชแท็กให้ทุกโพสต์โดยอัตโนมัติ ทั้งแท็กที่กำลังดังบน Facebook แท็กตามหมวด และแท็กที่ตรงกับสินค้านั้นๆ เช่น ครีมจะได้ #ครีมซอง</p>
         </div>
-      </div>
-      <ul id="ready"></ul>
-      <h2>เวลาโพสต์ (เวลาไทย)</h2>
-      <input id="times" placeholder="เช่น 09:00, 12:30, 19:00 (เว้นว่าง = อัตโนมัติ)" aria-label="เวลาโพสต์" autocomplete="off">
-      <div class="actions"><button id="times-save">บันทึกเวลา</button></div>
-      <h2>เพจ Facebook ที่ใช้โพสต์</h2>
-      <div id="fb-on" hidden>
-        <p><strong id="fb-name"></strong><br><small id="fb-page"></small></p>
-        <div class="actions"><button id="fb-out" class="quiet">ออกจากระบบเพจ</button></div>
-        <h2>การใช้งานโควตา Meta (ต่อชั่วโมง)</h2>
+      </details>
+
+      <details class="fold rv">
+        <summary><span>เพจ Facebook</span></summary>
+        <div class="fold-body">
+          <div id="fb-on" hidden>
+            <p><strong id="fb-name"></strong><small id="fb-page"></small></p>
+            <div class="actions"><button id="fb-out" class="quiet">ออกจากระบบเพจ</button></div>
+          </div>
+          <div id="fb-off">
+            <input id="fb-id" inputmode="numeric" placeholder="Page ID (ไม่ใส่ก็ได้)" aria-label="Page ID" autocomplete="off">
+            <input id="fb-token" type="password" placeholder="Page Access Token" aria-label="Page Access Token" autocomplete="off">
+            <div class="actions"><button id="fb-save">บันทึกเพจ</button></div>
+          </div>
+        </div>
+      </details>
+
+      <details id="usage-box" class="fold rv" hidden>
+        <summary><span>โควตา Meta</span><small>ต่อชั่วโมง</small></summary>
         <ul id="usage"></ul>
-        <div class="actions"><button id="usage-check" class="quiet">เช็กตอนนี้</button><small id="usage-at"></small></div>
-      </div>
-      <div id="fb-off">
-      <input id="fb-id" inputmode="numeric" placeholder="Page ID (ไม่ใส่ก็ได้)" aria-label="Page ID" autocomplete="off">
-      <input id="fb-token" type="password" placeholder="Page Access Token" aria-label="Page Access Token" autocomplete="off">
-      <div class="actions"><button id="fb-save">บันทึกเพจ</button></div>
-      </div>
-      <div class="head"><h2>Log การทำงาน</h2><button id="clear-logs" class="quiet">เคลียร์</button></div>
-      <ul id="logs"></ul>
+        <div class="fold-body actions"><button id="usage-check" class="quiet">เช็กตอนนี้</button><small id="usage-at"></small></div>
+      </details>
+
+      <details class="fold rv">
+        <summary><span>Log การทำงาน</span><b id="c-logs">0</b></summary>
+        <div class="fold-body actions"><button id="clear-logs" class="quiet">เคลียร์</button></div>
+        <ul id="logs"></ul>
+      </details>
     </section>
   </main>
 </div>
 <div id="toast" role="status"></div>
 <script src="app.js"></script>
-<script src="snow.js"></script>
+<script src="fx.js"></script>
 </body>
 </html>

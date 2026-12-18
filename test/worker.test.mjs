@@ -33,7 +33,8 @@ test('caption success and API failure (mocked DeepSeek)', async t => {
   const e = env({ DEEPSEEK_API_KEY: 'k' });
   await call(e, 'products', 'POST', { name: 'a', affiliate_url: 'https://s.example/1' });
   const f = t.mock.method(globalThis, 'fetch', async () => Response.json({ choices: [{ message: { content: 'ดี' } }] }));
-  assert.equal((await (await call(e, 'products/1/caption', 'POST', {})).json()).caption, 'ดี\n\nhttps://s.example/1');
+  const cap = (await (await call(e, 'products/1/caption', 'POST', {})).json()).caption;
+  assert.ok(cap.startsWith('ดี\n\nhttps://s.example/1\n\n#'), cap);
   f.mock.mockImplementation(async () => new Response('{}', { status: 429 }));
   assert.equal((await call(e, 'products/1/caption', 'POST', {})).status, 502);
 });
@@ -590,4 +591,12 @@ test('facebook usage: reads Meta usage headers into percentages and keeps them',
   assert.equal((await pilot(e)).usage.app.call_count, 28);
   const none = pilotEnv({ FB_PAGE_TOKEN: '' });
   assert.equal((await call(none, 'facebook/usage', 'POST', {})).status, 503);
+});
+
+test('hashtags: product, category and trending tags; digits and risky words are dropped', async () => {
+  const { pickTags, cleanTag } = await import('../src/hashtags.js');
+  const t = pickTags({ name: 'ครีมซองกันแดด SPF50', category: 'ความงามและสกินแคร์' }, ['ครีมบำรุง', 'ลด50%', 'ขายดี', '#เซรั่ม']);
+  assert.ok(t.includes('#ครีมซอง') && t.includes('#สกินแคร์') && t.includes('#ครีมบำรุง'));
+  assert.ok(t.every(x => /^#[^\s\d]+$/u.test(x)) && !t.includes('#ขายดี') && t.length <= 12 && new Set(t).size === t.length);
+  assert.equal(cleanTag('ราคา99'), null);
 });
