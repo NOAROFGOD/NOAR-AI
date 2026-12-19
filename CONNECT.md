@@ -8,7 +8,7 @@
 - [ ] Workers AI: binding `AI` (อยู่ใน wrangler.toml แล้ว) ต้องใช้แผน Workers Paid
 - [ ] Secret `TAVILY_API_KEY`: ค้นเว็บและอ่านหน้าเว็บ (มีโควตา)
 - [ ] ตรวจว่า `AI_MODEL` (-1214) มีใน Workers AI ถ้าไม่มีใช้ `-1017`
-- [ ] Facebook: กรอก Page Access Token (สิทธิ์ pages_manage_posts) ที่หน้า Service (Page ID เว้นว่างได้) และตรวจ `FB_API_VERSION` กับเอกสาร Meta
+- [ ] Facebook: กรอก Page Access Token (สิทธิ์ pages_manage_posts) ที่เมนู เพจ Facebook (Page ID เว้นว่างได้) และตรวจ `FB_API_VERSION` กับเอกสาร Meta
 
 ใส่ Secret ที่: Cloudflare → Workers & Pages → โปรเจกต์ → Settings → Variables and Secrets
 ห้ามใส่ Key ลงใน GitHub

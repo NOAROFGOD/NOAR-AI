@@ -7,8 +7,7 @@
   const root = document.documentElement;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const E = (tag, text, parent, cls) => el(tag, text ?? '', parent, cls);
-  const TABS = ['dashboard', 'analysis', 'service'];
-  const curTab = () => TABS.find(t => '#' + t === location.hash) || 'dashboard';
+  const curTab = curPage; // pages and routing live in app.js
   const typing = t => !!t?.matches?.('input,textarea,select,[contenteditable]');
   const parseUtc = s => Date.parse(String(s).replace(' ', 'T') + 'Z');
   const fmt = n => Number(n).toLocaleString('th-TH');
@@ -122,35 +121,37 @@
     const h = Math.floor(m / 60);
     return h < 24 ? h + ' ชั่วโมงที่แล้ว' : Math.floor(h / 24) + ' วันที่แล้ว';
   }
-  const openFold = (id, scroll = true) => { const d = $(id); if (!d || d.hidden) return; d.open = true; if (scroll) d.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  const PAGE_OF = { 'waiting-box': 'waiting', 'queued-box': 'queued', 'results-box': 'posted', 'logs-box': 'logs' };
+  const openFold = id => go(PAGE_OF[id] || 'home'); // each list has its own page now
   const go = tab => { location.hash = '#' + tab; };
   const goal = () => (data.times.length || data.per_day);
 
   // ---------- extra markup ----------
-  const hero = document.querySelector('#dashboard .hero');
-  const stats = document.querySelector('#dashboard .stats');
+  const hero = document.querySelector('#pg-home .page-head');
+  const stats = document.querySelector('#pg-home .stats');
 
   // [16] ช่องค้นหาในรายการทั้งหมดของแดชบอร์ด (สินค้ารอลิงก์ รอโพสต์ โพสต์แล้ว) กด / เพื่อโฟกัส
-  const qrow = document.createElement('div'); qrow.className = 'qrow rv in';
+  const qrow = document.createElement('div'); qrow.className = 'qrow';
   const q = E('input', '', qrow); q.id = 'q'; q.type = 'search'; q.placeholder = 'ค้นหาสินค้าในรายการ (กด / )'; q.setAttribute('aria-label', 'ค้นหาสินค้าในรายการ'); q.autocomplete = 'off';
   const qmeta = E('div', '', qrow, 'qmeta');
-  E('small', '', qmeta).id = 'q-note';
+  const qnote = E('small', '', qmeta); // kept as a reference: the row is only attached to list pages
   const upd = E('small', '', qmeta); upd.id = 'upd';
-  // [17] ปุ่มขยาย/พับทุกกล่องในหน้าเดียว
-  const foldAll = E('button', 'ขยายทั้งหมด', qmeta, 'linklike'); foldAll.type = 'button';
-  const foldNone = E('button', 'พับทั้งหมด', qmeta, 'linklike'); foldNone.type = 'button';
-  hero.after(qrow);
-  foldAll.onclick = () => { for (const d of document.querySelectorAll('#' + curTab() + ' details.fold')) if (!d.hidden) d.open = true; };
-  foldNone.onclick = () => { for (const d of document.querySelectorAll('#' + curTab() + ' details.fold')) d.open = false; };
+  // [17] ช่องค้นหาย้ามาอยู่ใต้หัวข้อของหน้ารายการที่เปิดอยู่ (รอลิงก์ / รอโพสต์ / โพสต์แล้ว)
+  const LISTS = ['waiting', 'queued', 'posted'];
+  function placeSearch() {
+    const pg = curTab(), on = LISTS.includes(pg);
+    qrow.hidden = !on;
+    if (on) $('pg-' + pg).querySelector('.page-head').after(qrow);
+  }
 
   // [18] รายการคำแนะนำอัจฉริยะใต้หัวข้อ บอกสิ่งที่ควรทำถัดไป
   const tips = E('ul', '', hero); tips.id = 'tips'; tips.className = 'tips';
 
   // [19] ปุ่มรีเฟรชข้อมูลที่แถบบน (หมุนระหว่างโหลด)
-  const rf = E('button', '↻', document.querySelector('header.top'), 'icon'); rf.id = 'rf'; rf.type = 'button'; rf.title = 'รีเฟรช (กด r)'; rf.setAttribute('aria-label', 'รีเฟรชข้อมูล');
+  const rf = $('rf');
   async function refreshAll() {
     rf.classList.add('spin');
-    try { await refresh(true); if (curTab() === 'analysis') await loadAnalysis(true); await loadStats(true); say('อัปเดตแล้ว'); } catch (e) { say(e.message); }
+    try { await refresh(true); await loadStats(true); say('อัปเดตแล้ว'); } catch (e) { say(e.message); }
     rf.classList.remove('spin');
   }
   rf.onclick = refreshAll;
@@ -166,7 +167,8 @@
   addEventListener('online', () => { net.hidden = true; refresh(false).catch(() => {}); });
 
   // [22] ปุ่มกลับขึ้นบนสุดเมื่อเลื่อนลงไปไกล
-  const top = E('button', '↑', document.body, 'icon'); top.id = 'totop'; top.type = 'button'; top.hidden = true; top.setAttribute('aria-label', 'กลับขึ้นบน');
+  const top = E('button', '', document.body, 'icon'); top.id = 'totop'; top.type = 'button'; top.hidden = true; top.setAttribute('aria-label', 'กลับขึ้นบน');
+  top.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
   top.onclick = () => scrollTo({ top: 0, behavior: 'smooth' });
   const pos = {}; let tab = curTab();
   addEventListener('scroll', () => { pos[tab] = scrollY; top.hidden = scrollY < 700; }, { passive: true });
@@ -183,16 +185,14 @@
   }
   // [23] เรียงสินค้า (รอลิงก์/รอโพสต์) ตามราคา ค่าคอม กระแส หรือชื่อ และจำค่าที่เลือกไว้
   const onSort = v => { prefs.sort = v; savePrefs(); for (const s of sortSelects) s.value = v; render(true); };
-  const bulk = document.createElement('div'); bulk.id = 'bulk'; bulk.className = 'fold-body';
-  $('waiting').before(bulk);
+  const bulk = $('bulk');
   sortSelects.push(makeSelect(bulk, 'sort-waiting', 'เรียงสินค้ารอลิงก์', SORTS_UI, prefs.sort, onSort));
-  const qbody = $('queued-box').querySelector('.fold-body');
-  qbody.classList.add('actions');
+  const qbody = $('queued-box').querySelector('.toolbar');
   sortSelects.push(makeSelect(qbody, 'sort-queued', 'เรียงสินค้ารอโพสต์', SORTS_UI, prefs.sort, onSort));
   // [24] กรองสินค้ารอโพสต์ตามสถานะรูป/แคปชัน
   const qstate = makeSelect(qbody, 'qf-state', 'กรองตามสถานะ', [['', 'ทุกสถานะ'], ['photo', 'มีรูปแล้ว'], ['nophoto', 'ยังไม่มีรูป'], ['caption', 'มีแคปชันเอง'], ['nocaption', 'ให้ AI เขียนแคปชัน']], '', () => applyFilters());
   // [25] กรองโพสต์ที่เผยแพร่แล้วตามช่วงเวลา (วันนี้ / 7 วัน / 30 วัน)
-  const rbody = $('results-box').querySelector('.fold-body');
+  const rbody = $('results-box').querySelector('.toolbar');
   const rrange = makeSelect(rbody, 'rf-range', 'ช่วงเวลา', [['', 'ทุกช่วงเวลา'], ['1', 'วันนี้ (24 ชม.)'], ['7', '7 วันล่าสุด'], ['30', '30 วันล่าสุด']], '', () => applyFilters());
   // [26] ปุ่มล้างตัวกรองทั้งหมดในครั้งเดียว (ค้นหา หมวด สถานะ ช่วงเวลา)
   const clearF = E('button', 'ล้างตัวกรอง', qmeta, 'linklike'); clearF.type = 'button'; clearF.hidden = true;
@@ -219,13 +219,11 @@
         if (!li._p) continue;
         const ok = match(kind, li._p, li); li.hidden = !ok; total++; if (ok) { vis++; shownN++; }
       }
-      // [27] พิมพ์ค้นหาแล้วกล่องที่มีผลลัพธ์เปิดให้เอง
-      if (q.value.trim() && vis) $(box).open = true;
     }
     const active = !!(q.value.trim() || qstate.value || rrange.value || filter);
     clearF.hidden = !active;
     // [28] บอกจำนวนที่พบ "แสดง x จาก y" เมื่อมีตัวกรอง
-    $('q-note').textContent = active ? 'แสดง ' + shownN + ' จาก ' + total + ' รายการ' : '';
+    qnote.textContent = active ? 'แสดง ' + shownN + ' จาก ' + total + ' รายการ' : '';
   }
   q.oninput = applyFilters;
 
@@ -259,8 +257,8 @@
 
   // ---------- insights (server stats) ----------
   let st = null, stAt = 0;
-  const ins = document.createElement('details'); ins.id = 'insights'; ins.className = 'fold rv in'; ins.open = true;
-  const insHead = E('summary', '', ins); E('span', 'สถิติการโพสต์', insHead); const streakB = E('b', '', insHead);
+  const ins = document.createElement('div'); ins.id = 'insights'; ins.className = 'sheet';
+  const insHead = E('div', '', ins, 'sheet-head'); E('h2', 'สถิติการโพสต์', insHead); const streakB = E('b', '', insHead);
   const kpis = E('div', '', ins, 'kpis'); kpis.id = 'kpis';
   stats.after(ins);
   async function loadStats(force) {
@@ -311,18 +309,18 @@
     // [41] เตือนเมื่อมีสินค้ารอลิงก์แต่คิวโพสต์ว่าง (ระบบจะไม่มีอะไรโพสต์)
     if (data.enabled && !data.queued.length && data.waiting.length) tip('คิวว่าง: มีสินค้ารอลิงก์ ' + data.waiting.length + ' รายการ ใส่ลิงก์เพื่อให้ระบบมีของโพสต์', 'ไปใส่ลิงก์', () => openFold('waiting-box'), 'warn');
     // [42] เตือนเมื่อคิวเหลือน้อยกว่า 2 วัน
-    else if (data.enabled && data.queued.length && data.queued.length / g < 2) tip('คิวเหลือพอโพสต์ไม่ถึง 2 วัน (' + data.queued.length + ' รายการ) ควรเพิ่มสินค้า', 'หาสินค้า', () => { $('cat-pick').scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 'warn');
+    else if (data.enabled && data.queued.length && data.queued.length / g < 2) tip('คิวเหลือพอโพสต์ไม่ถึง 2 วัน (' + data.queued.length + ' รายการ) ควรเพิ่มสินค้า', 'หาสินค้า', () => go('find'), 'warn');
     // [43] เตือนเมื่อสินค้ารอลิงก์สะสมมากเกิน 10 รายการ
     if (data.waiting.length >= 10) tip('มีสินค้ารอลิงก์สะสม ' + data.waiting.length + ' รายการ เลือกอันที่ไม่สนใจแล้วกด "ข้ามที่เลือก" เพื่อเคลียร์', 'ดูรายการ', () => openFold('waiting-box'));
     // [44] เตือนเมื่อโพสต์ล้มเหลวบ่อยใน 7 วัน
-    if (st && st.post_fail >= 3 && st.post_fail / (st.post_ok + st.post_fail) >= .3) tip('โพสต์ล้มเหลว ' + st.post_fail + ' ครั้งใน 7 วัน ตรวจ Page Token และ Log', 'เปิด Log', () => { go('service'); setTimeout(() => openFold('logs-box'), 100); }, 'bad');
+    if (st && st.post_fail >= 3 && st.post_fail / (st.post_ok + st.post_fail) >= .3) tip('โพสต์ล้มเหลว ' + st.post_fail + ' ครั้งใน 7 วัน ตรวจ Page Token และ Log', 'เปิด Log', () => go('logs'), 'bad');
     // [45] เตือนเมื่อโควตา Meta ใกล้เต็ม
     const u = data.usage && ['app', 'buc', 'page'].map(k => data.usage[k]).filter(Boolean).map(v => Math.max(v.call_count, v.total_time, v.total_cputime));
     if (u?.length && Math.max(...u) >= 60) tip('โควตา Meta ใช้ไป ' + Math.round(Math.max(...u)) + '% ลดจำนวนโพสต์ต่อวันหรือรอสักพัก', '', null, 'warn');
     // [46] เตือนเมื่อเลยหนึ่งทุ่มแล้ววันนี้ยังไม่มีโพสต์เลย ทั้งที่ระบบเปิดและมีของในคิว
-    if (data.enabled && st && st.today === 0 && data.queued.length && bkkHour >= 18) tip('วันนี้ยังไม่มีโพสต์เลย ตรวจที่ Service หรือกด "โพสต์เลย"', '', null, 'warn');
+    if (data.enabled && st && st.today === 0 && data.queued.length && bkkHour >= 18) tip('วันนี้ยังไม่มีโพสต์เลย ตรวจความพร้อมของระบบที่หน้าภาพรวม หรือกด "โพสต์เลย"', '', null, 'warn');
     // [47] แจ้งสถานะยังตั้งค่าไม่ครบพร้อมปุ่มพาไปแก้
-    if (!data.ready.facebook) tip('ยังไม่ได้เชื่อมเพจ Facebook ระบบจึงโพสต์ไม่ได้', 'เชื่อมเพจ', () => { go('service'); }, 'bad');
+    if (!data.ready.facebook) tip('ยังไม่ได้เชื่อมเพจ Facebook ระบบจึงโพสต์ไม่ได้', 'เชื่อมเพจ', () => go('page'), 'bad');
     tips.hidden = !tips.children.length;
   }
 
@@ -337,7 +335,7 @@
   }
 
   // ---------- render hook ----------
-  const _render = window.render, _renderAnalysis = window.renderAnalysis;
+  const _render = window.render;
   let catRestored = false;
   $('cat-pick').addEventListener('change', () => ls.set('cat', $('cat-pick').value));
   let lastKey = '', seen = null, lastPub = null, lastFilter = ls.get('filter', '');
@@ -409,15 +407,21 @@
       const s = $('logs').children[i]?.querySelector('small'); if (s) s.title = s.textContent, s.textContent += ' · ' + ago(l.created_at);
     });
     // [57] ปุ่มลัดตอนรายการว่าง พาไปหาสินค้าด้วย AI
-    const qe = $('queued').querySelector('li.mute');
-    if (qe && !qe.querySelector('button')) { const b = E('button', 'ให้ AI หาสินค้า', qe, 'quiet'); b.onclick = () => $('cat-pick').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    for (const id of ['waiting', 'queued']) {
+      const qe = $(id).querySelector('li.mute');
+      if (qe && !qe.querySelector('button')) { const b = E('button', 'ให้ AI หาสินค้า', qe, 'quiet'); b.onclick = () => go('find'); }
+    }
 
-    // [58] ป้ายตัวเลขสินค้ารอลิงก์บนแท็บ Dashboard และจุดแดงบนแท็บ Service เมื่อระบบมีปัญหา
-    const nav = [...document.querySelectorAll('nav a')];
-    const badge = (a, text) => { let b = a.querySelector('.nbadge'); if (!text) return b?.remove(); b ||= E('b', '', a, 'nbadge'); b.textContent = text; };
-    badge(nav[0], data.waiting.length ? String(data.waiting.length) : '');
-    badge(nav[2], !data.enabled || !data.ready.ai || !data.ready.facebook ? '!' : '');
-    slide(); // the pill under the active tab follows the tab's new width
+    // [58] ป้ายตัวเลขในเมนูด้านซ้าย: จำนวนรอลิงก์ จำนวนรอโพสต์ และเครื่องหมาย ! ที่ภาพรวมกับเพจ Facebook เมื่อระบบยังไม่พร้อม
+    const badge = (page, text, cls = '') => {
+      const a = document.querySelector('#side nav a[href="#' + page + '"]'); if (!a) return;
+      let b = a.querySelector('.nbadge'); if (!text) return b?.remove();
+      b ||= E('b', '', a, 'nbadge'); b.textContent = text; b.className = 'nbadge ' + cls;
+    };
+    badge('waiting', data.waiting.length ? String(data.waiting.length) : '');
+    badge('queued', data.queued.length ? String(data.queued.length) : '');
+    badge('home', !data.enabled || !data.ready.ai || !data.ready.facebook ? '!' : '', 'bad');
+    badge('page', data.ready.facebook ? '' : '!', 'bad');
     // [59] ชื่อแท็บเบราว์เซอร์แสดงจำนวนที่ต้องทำ เช่น (3) NOAR Affiliate
     document.title = (data.waiting.length ? '(' + data.waiting.length + ') ' : '') + 'NOAR Affiliate';
 
@@ -522,14 +526,14 @@
   addEventListener('beforeunload', ev => { if (Object.entries(typed).some(([k, v]) => typeof v === 'string' && v)) { ev.preventDefault(); ev.returnValue = ''; } });
 
   // [72] วางรูปจากคลิปบอร์ด (Ctrl+V) หรือลากรูปมาวาง ลงฟอร์ม "ทำเอง" ได้เลย
-  const addShots = files => { const imgs = [...files].filter(f => f.type.startsWith('image/')); if (!imgs.length) return false; shots.push(...imgs); shots.length = Math.min(shots.length, 6); drawShots(); $('manual').open = true; say('เพิ่ม ' + imgs.length + ' รูปในฟอร์ม "ทำเอง"'); return true; };
+  const addShots = files => { const imgs = [...files].filter(f => f.type.startsWith('image/')); if (!imgs.length) return false; shots.push(...imgs); shots.length = Math.min(shots.length, 6); drawShots(); go('find'); say('เพิ่ม ' + imgs.length + ' รูปในฟอร์ม "ทำเอง"'); return true; };
   document.addEventListener('paste', ev => {
     const cd = ev.clipboardData; if (!cd) return;
     if (cd.files.length && !typing(ev.target) || (cd.files.length && ev.target.closest?.('#manual'))) { if (addShots(cd.files)) ev.preventDefault(); return; }
     // [73] วางลิงก์ https ตอนไม่ได้โฟกัสช่องไหน = เติมลงฟอร์ม "ทำเอง" ให้ทันที
     const text = cd.getData('text').trim();
     if (!typing(ev.target) && /^https:\/\/\S+$/.test(text)) {
-      ev.preventDefault(); go('dashboard'); $('manual').open = true; $('m-url').value = text; $('m-url').dispatchEvent(new Event('input', { bubbles: true }));
+      ev.preventDefault(); go('find'); $('m-url').value = text; $('m-url').dispatchEvent(new Event('input', { bubbles: true }));
       setTimeout(() => { $('manual').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('m-name').focus({ preventScroll: true }); }, 60);
       say('วางลิงก์ลงฟอร์ม "ทำเอง" แล้ว ใส่ชื่อสินค้าต่อได้เลย');
     }
@@ -556,9 +560,9 @@
 
   // ---------- settings + tools folds (Service tab) ----------
   function mkFold(id, title, sub) {
-    const d = document.createElement('details'); d.className = 'fold rv in'; d.id = id;
-    const s = E('summary', '', d); E('span', title, s); if (sub) E('small', sub, s);
-    const body = E('div', '', d, 'fold-body'); return [d, body];
+    const d = E('div', '', $('pg-settings'), 'sheet'); d.id = id;
+    const h = E('div', '', d, 'sheet-head'); E('h2', title, h); if (sub) E('small', sub, h);
+    const body = E('div', '', d, 'sheet-body'); return [d, body];
   }
   const [prefsBox, pb] = mkFold('prefs-box', 'การแสดงผลและการใช้งาน', 'จำไว้ในเครื่องนี้');
   const row = (label, make) => { const r = E('label', label, pb, 'row'); make(r); };
@@ -597,8 +601,6 @@
   tool('ดาวน์โหลดคิวรอโพสต์ (CSV)', () => download('noar-queue-' + stamp() + '.csv', toCsv(['ชื่อสินค้า', 'หมวด', 'ราคา', 'ค่าคอมโดยประมาณ', 'ลิงก์ affiliate', 'แคปชัน'], rows(data.queued, p => [p.name, p.cat, p.price, p.commission, p.link, p.caption]))));
   // [81] ส่งออกสินค้ารอลิงก์เป็น CSV ไว้ไปหาลิงก์ทีเดียว
   tool('ดาวน์โหลดรอลิงก์ (CSV)', () => download('noar-waiting-' + stamp() + '.csv', toCsv(['ชื่อสินค้า', 'หมวด', 'ราคา', 'ลิงก์ค้น Shopee'], rows(data.waiting, p => [p.name, p.cat, p.price, 'https://shopee.co.th/search?keyword=' + encodeURIComponent(p.name)]))));
-  // [82] ส่งออกตารางวิเคราะห์โพสต์เป็น CSV
-  tool('ดาวน์โหลดผลวิเคราะห์ (CSV)', async () => { await loadAnalysis(true); download('noar-analysis-' + stamp() + '.csv', toCsv(['ชื่อสินค้า', 'เผยแพร่ (UTC)', 'วิว', 'เข้าถึง', 'รีแอคชัน', 'คอมเมนต์', 'แชร์', 'คลิกลิงก์', 'ลิงก์โพสต์'], rows(board.posts, r => [r.name, r.published_at, r.views, r.reach, r.reactions, r.comments, r.shares, r.link_clicks, r.post_url]))); });
   // [83] ดาวน์โหลด Log การทำงานเป็นไฟล์ข้อความ ไว้ส่งให้คนช่วยดูปัญหา
   tool('ดาวน์โหลด Log (TXT)', () => download('noar-log-' + stamp() + '.txt', data.logs.map(l => (l.ok ? 'OK  ' : 'ERR ') + l.created_at + ' ' + l.kind + ' ' + l.message).join('\n'), 'text/plain'));
   // [84] คัดลอกสรุปสถานะเป็นข้อความ ไว้ส่งแชตหรือจดบันทึก
@@ -608,22 +610,14 @@
   // [86] ปุ่มพิมพ์/บันทึกเป็น PDF ของหน้าปัจจุบัน (ซ่อนปุ่มและเมนูอัตโนมัติ)
   tool('พิมพ์หน้านี้ / บันทึก PDF', () => print());
 
-  const logsFold = $('logs').closest('details'); logsFold.id = 'logs-box';
-  logsFold.before(prefsBox, toolsBox);
   // [87] ช่องค้นหาใน Log และปุ่มแสดงเฉพาะรายการที่ผิดพลาด
-  const lbody = logsFold.querySelector('.fold-body');
+  const lbody = $('logs-box').querySelector('.toolbar');
   const lq = E('input', '', lbody); lq.type = 'search'; lq.placeholder = 'ค้นหาใน Log'; lq.setAttribute('aria-label', 'ค้นหาใน Log');
   const lerr = makeSelect(lbody, 'log-kind', 'ชนิด Log', [['', 'ทั้งหมด'], ['bad', 'เฉพาะที่ผิดพลาด']], '', () => lf());
+  lbody.prepend(lq, lerr);
   const lf = () => { for (const li of $('logs').children) li.hidden = !!((lq.value && !li.textContent.toLowerCase().includes(lq.value.toLowerCase())) || (lerr.value === 'bad' && !li.classList.contains('bad'))); };
   lq.oninput = lf;
   new MutationObserver(lf).observe($('logs'), { childList: true });
-  // [88] จำสถานะเปิด/ปิดของทุกกล่อง (drop-down) ไว้ในเครื่อง
-  const foldKey = (d, i) => d.id || (d.id = 'fold-' + i);
-  const folds = () => [...document.querySelectorAll('details.fold')];
-  const fstate = ls.get('folds', {});
-  folds().forEach((d, i) => { const k = foldKey(d, i); if (k in fstate) d.open = fstate[k]; });
-  document.addEventListener('toggle', ev => { const d = ev.target; if (d.matches?.('details.fold') && d.id) { fstate[d.id] = d.open; ls.set('folds', fstate); } }, true);
-
   // [89] แตะตัวเลขสรุปด้านบนเพื่อเปิดรายการนั้นทันที
   const jump = ['results-box', 'waiting-box', 'queued-box'];
   stats.querySelectorAll('div').forEach((d, i) => {
@@ -631,36 +625,6 @@
     const go2 = () => (i === 1 && !data.waiting.length) ? say('ไม่มีสินค้ารอลิงก์ตอนนี้') : openFold(jump[i]);
     d.onclick = go2; d.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go2(); } };
   });
-
-  // ---------- analysis tab ----------
-  const atools = $('a-tools');
-  const aq = E('input', '', atools); aq.type = 'search'; aq.placeholder = 'ค้นหาชื่อสินค้า'; aq.setAttribute('aria-label', 'ค้นหาชื่อสินค้าในผลวิเคราะห์'); aq.id = 'a-q';
-  atools.insertBefore(aq, $('a-note'));
-  const abest = E('small', '', atools); abest.id = 'a-best'; atools.insertBefore(abest, $('a-note'));
-  // [90] จำวิธีเรียงอันดับในแท็บ Analysis
-  $('a-sort').value = ls.get('asort', 'views');
-  $('a-sort').addEventListener('change', () => ls.set('asort', $('a-sort').value));
-  window.renderAnalysis = function () {
-    _renderAnalysis();
-    const rows2 = sorted(), lis = [...$('a-list').children].filter(li => li.classList.contains('arow'));
-    const avg = board.avg_views;
-    lis.forEach((li, i) => {
-      const r = rows2[i]; if (!r) return; li._r = r;
-      // [91] ชิปเทียบกับค่าเฉลี่ย "สูงกว่าเฉลี่ย +x%" ในแต่ละโพสต์
-      if (r.views != null && avg) { const d = Math.round((r.views - avg) * 100 / avg); const c = E('span', (d >= 0 ? 'สูงกว่าเฉลี่ย +' : 'ต่ำกว่าเฉลี่ย ') + d + '%', li.querySelector('.chips'), 'chip ' + (d >= 0 ? 'high' : 'thin')); c.title = 'เทียบกับวิวเฉลี่ยต่อโพสต์'; }
-    });
-    // [92] สรุปโพสต์ที่ทำวิวสูงสุด และอัตราปฏิสัมพันธ์เฉลี่ย
-    const best = board.posts.filter(r => r.views != null).sort((a, b) => b.views - a.views)[0];
-    const er = board.posts.map(r => r.engagement_rate).filter(v => v != null);
-    abest.textContent = best ? 'โพสต์เด่นสุด: ' + best.name + ' (' + fmt(best.views) + ' วิว)' + (er.length ? ' · ปฏิสัมพันธ์เฉลี่ย ' + (er.reduce((a, b) => a + b, 0) / er.length * 100).toFixed(1) + '%' : '') : '';
-    filterAnalysis();
-  };
-  // [93] ค้นหาชื่อสินค้าในตารางอันดับโพสต์
-  function filterAnalysis() {
-    const n = aq.value.trim().toLowerCase();
-    for (const li of $('a-list').children) if (li._r) li.hidden = !!n && !li._r.name.toLowerCase().includes(n);
-  }
-  aq.oninput = filterAnalysis;
 
   // ---------- keyboard ----------
   let g = 0;
@@ -670,48 +634,45 @@
       d = document.createElement('dialog'); d.id = 'help'; document.body.append(d);
       E('h2', 'คีย์ลัด', d);
       const dl2 = E('dl', '', d, 'keys');
-      for (const [k, t] of [['/', 'ค้นหาในรายการ'], ['g แล้ว d / a / s', 'ไป Dashboard / Analysis / Service'], ['1 2 3', 'สลับแท็บ'], ['r', 'รีเฟรชข้อมูล'], ['n', 'เปิดฟอร์ม "ทำเอง"'], ['t', 'กลับขึ้นบน'], ['?', 'เปิดหน้านี้'], ['Esc', 'ปิด / ล้างช่องค้นหา'], ['Enter', 'ในช่องค้นหา/ลิงก์ = กดปุ่มหลัก'], ['Ctrl/⌘ + Enter', 'ในช่องข้อความ = บันทึก']]) { E('dt', k, dl2); E('dd', t, dl2); }
-      E('small', 'ปัดซ้าย/ขวาบนมือถือเพื่อสลับแท็บ ดึงลงจากบนสุดเพื่อรีเฟรช', d);
+      for (const [k, t] of [['/', 'ค้นหาในรายการ'], ['g แล้ว h / f / w / q / p / s / l', 'ไปภาพรวม / หาสินค้า / รอลิงก์ / รอโพสต์ / โพสต์แล้ว / ตารางโพสต์ / Log'], ['1 ถึง 9', 'ไปหน้าตามลำดับในเมนู'], ['m', 'เปิดหรือปิดเมนู'], ['r', 'รีเฟรชข้อมูล'], ['n', 'เปิดฟอร์ม "ทำเอง"'], ['t', 'กลับขึ้นบน'], ['?', 'เปิดหน้านี้'], ['Esc', 'ปิด / ล้างช่องค้นหา'], ['Enter', 'ในช่องค้นหา/ลิงก์ = กดปุ่มหลัก'], ['Ctrl/⌘ + Enter', 'ในช่องข้อความ = บันทึก']]) { E('dt', k, dl2); E('dd', t, dl2); }
+      E('small', 'ปัดจากขอบซ้ายเพื่อเปิดเมนู ปัดกลับเพื่อปิด ดึงลงจากบนสุดเพื่อรีเฟรช', d);
       const c = E('button', 'ปิด', d); c.onclick = () => d.close();
     }
     d.showModal();
   }
-  // [94] คีย์ลัดทั้งชุด: / ค้นหา, g+d/a/s ไปแท็บ, 1-3 สลับแท็บ, r รีเฟรช, n ฟอร์มทำเอง, t ขึ้นบน, ? ช่วยเหลือ, Esc ล้าง
+  // [94] คีย์ลัดทั้งชุด: / ค้นหา, g+ตัวอักษร ไปหน้า, 1-9 เลือกหน้า, m เมนู, r รีเฟรช, n ฟอร์มทำเอง, t ขึ้นบน, ? ช่วยเหลือ, Esc ล้าง
   addEventListener('keydown', ev => {
     if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.defaultPrevented) return;
-    if (ev.key === 'Escape') { if ($('help')?.open) return; if (q.value) { q.value = ''; applyFilters(); } else document.activeElement?.blur?.(); return; }
+    if (ev.key === 'Escape') { if ($('help')?.open) return; if (q.value) { q.value = ''; applyFilters(); } else if (document.activeElement !== $('menu')) document.activeElement?.blur?.(); return; }
     if (typing(ev.target)) return;
-    if (g && Date.now() - g < 1200) { g = 0; const to = { d: 'dashboard', a: 'analysis', s: 'service' }[ev.key]; if (to) { ev.preventDefault(); go(to); } return; }
+    if (g && Date.now() - g < 1200) { g = 0; const to = { h: 'home', f: 'find', w: 'waiting', q: 'queued', p: 'posted', s: 'schedule', l: 'logs' }[ev.key]; if (to) { ev.preventDefault(); go(to); } return; }
     const k = ev.key;
     if (k === 'g') g = Date.now();
-    else if (k === '/') { ev.preventDefault(); go('dashboard'); setTimeout(() => q.focus(), 80); }
+    else if (k === '/') { ev.preventDefault(); if (!LISTS.includes(curTab())) go('waiting'); setTimeout(() => q.focus(), 80); }
     else if (k === '?') help();
     else if (k === 'r') refreshAll();
-    else if (k === 'n') { go('dashboard'); $('manual').open = true; setTimeout(() => { $('manual').scrollIntoView({ behavior: 'smooth' }); $('m-name').focus({ preventScroll: true }); }, 80); ev.preventDefault(); }
+    else if (k === 'n') { go('find'); setTimeout(() => { $('manual').scrollIntoView({ behavior: 'smooth' }); $('m-name').focus({ preventScroll: true }); }, 80); ev.preventDefault(); }
     else if (k === 't') scrollTo({ top: 0, behavior: 'smooth' });
-    else if (['1', '2', '3'].includes(k)) go(TABS[Number(k) - 1]);
+    else if (k === 'm') document.body.classList.contains('side-open') ? closeSide() : openSide();
+    else if (/^[1-9]$/.test(k)) go(PAGES[Number(k) - 1]);
   });
-  // [95] กดลูกศรซ้าย/ขวาที่เมนูแท็บเพื่อสลับแท็บ
-  document.querySelector('nav').addEventListener('keydown', ev => {
-    const d = { ArrowLeft: -1, ArrowRight: 1 }[ev.key]; if (!d) return;
-    ev.preventDefault(); const t = TABS[(TABS.indexOf(curTab()) + d + 3) % 3]; go(t); document.querySelector('nav a[href="#' + t + '"]').focus();
-  });
-
   // ---------- tabs: remember, restore scroll, swipe ----------
   // [96] จำแท็บล่าสุดที่เปิด และจำตำแหน่งเลื่อนของแต่ละแท็บ
   addEventListener('hashchange', () => {
-    const y = pos[curTab()]; tab = curTab(); ls.set('tab', tab);
+    const y = pos[curTab()]; tab = curTab(); ls.set('tab', tab); placeSearch();
     if (y) setTimeout(() => scrollTo({ top: y, behavior: 'instant' }), 40);
-    if (tab === 'dashboard') loadStats(false);
+    if (tab === 'home') loadStats(false);
   });
-  if (!location.hash && ls.get('tab', 'dashboard') !== 'dashboard') location.hash = '#' + ls.get('tab', 'dashboard');
+  const savedTab = ls.get('tab', 'home');
+  if (!location.hash && savedTab !== 'home' && PAGES.includes(savedTab)) location.hash = '#' + savedTab;
+  placeSearch();
 
-  // [97] ปัดซ้าย/ขวาบนมือถือเพื่อสลับแท็บ (ไม่ทำงานบนช่องกรอกหรือแกลเลอรี)
+  // [97] ปัดจากขอบซ้ายไปขวาเพื่อเปิดเมนู ปัดซ้ายเพื่อปิด (ไม่ทำงานบนช่องกรอกหรือแกลเลอรี)
   let sx = 0, sy = 0, st0 = 0, pullY = null;
   const ptr = E('div', 'ปล่อยเพื่อรีเฟรช', document.body); ptr.id = 'ptr'; ptr.hidden = true;
   addEventListener('touchstart', ev => {
     const t = ev.touches[0]; sx = t.clientX; sy = t.clientY; st0 = Date.now();
-    pullY = scrollY <= 0 && !ev.target.closest('dialog') ? t.clientY : null;
+    pullY = scrollY <= 0 && !ev.target.closest('dialog,#side') ? t.clientY : null;
   }, { passive: true });
   // [98] ดึงลงจากบนสุดเพื่อรีเฟรช (pull-to-refresh) พร้อมตัวบอก
   addEventListener('touchmove', ev => { if (pullY == null) return; ptr.hidden = ev.touches[0].clientY - pullY < 110; }, { passive: true });
@@ -719,8 +680,9 @@
     const t = ev.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
     const pulled = pullY != null && dy > 130 && Math.abs(dx) < 60; ptr.hidden = true; pullY = null;
     if (pulled) return void refreshAll();
-    if (Math.abs(dx) > 90 && Math.abs(dy) < 45 && Date.now() - st0 < 600 && !ev.target.closest('input,textarea,select,.gallery,.metric-grid,dialog,.spark')) {
-      const i = TABS.indexOf(curTab()) + (dx < 0 ? 1 : -1); if (TABS[i]) go(TABS[i]);
+    if (Math.abs(dy) < 45 && Date.now() - st0 < 600 && !ev.target.closest('input,textarea,select,.gallery,dialog,.spark')) {
+      const open = document.body.classList.contains('side-open');
+      if (!open && sx < 40 && dx > 70) openSide(); else if (open && dx < -70) closeSide();
     }
   }, { passive: true });
 

@@ -6,7 +6,8 @@ import { normalizeCat } from './autopilot.js';
 import { ensure } from './store.js';
 import { ensureMarketing } from './mktdb.js';
 import { lint, capEmoji, maxSimilarity, opening, HOOK_MAX_SIMILARITY, BODY_MAX_SIMILARITY } from './diversity.js';
-import { learn, insights, syncMetrics, saveManual, ranking, BASE_MIX } from './performance.js';
+// Share of each kind of post (percent). Fixed: nothing here reads post statistics any more.
+export const BASE_MIX = { educational: 40, discovery: 30, review: 20, sales: 10 };
 import { planVisual } from './visual.js';
 
 // ---- vocabulary ----
@@ -103,8 +104,8 @@ function rotate(keys, used, bonus = {}, salt = '') {
   return [...keys].sort((a, b) => (last2.has(a) - last2.has(b)) || (count(a) - count(b)) || ((bonus[b] || 0) - (bonus[a] || 0)) || (hash(salt + a) - hash(salt + b)));
 }
 
-export function chooseStrategy(p, brief, { hist, siblings, learned, rank = 0 }) {
-  const mix = learned?.mix?.target || BASE_MIX, bonus = learned?.bonus || {};
+export function chooseStrategy(p, brief, { hist, siblings, rank = 0 }) {
+  const mix = BASE_MIX, bonus = {};
   const recent = hist.slice(0, 20).filter(h => BUCKETS[h.bucket]);
   const share = b => recent.length ? recent.filter(h => h.bucket === b).length * 100 / recent.length : 0;
   const thin = brief.data_quality === 'thin', hasBenefit = brief.benefits.length > 0;
@@ -120,7 +121,7 @@ export function chooseStrategy(p, brief, { hist, siblings, learned, rank = 0 }) 
   const cta_type = rotate(intent.length ? intent : valid, hist.map(h => h.cta_type), bonus.cta_type, p.name + angle)[0];
   const usedCtas = hist.map(h => h.cta);
   const phrases = CTAS[cta_type], cta = [...phrases].sort((a, b) => (usedCtas.indexOf(b) === -1 ? 99 : usedCtas.indexOf(b)) - (usedCtas.indexOf(a) === -1 ? 99 : usedCtas.indexOf(a)) || hash(p.name + a) - hash(p.name + b))[0];
-  return { bucket, angle, hook_type, cta_type, cta, mix, adapted: !!learned?.mix?.adapted };
+  return { bucket, angle, hook_type, cta_type, cta, mix, adapted: false };
 }
 
 // ---- 3. hook + caption ----
@@ -170,14 +171,14 @@ export async function composeCaption(env, deps, p, tone, rank = 0) {
   const db = env.DB;
   if (!p.affiliate_url) throw new Fail(400, 'สินค้านี้ยังไม่มีลิงก์ Affiliate');
   await ensureMarketing(db); await ensure(db);
-  const hist = await history(db), learned = await learn(db).catch(e => { console.error(e); return null; });
+  const hist = await history(db);
   let brief;
   try { brief = await getBrief(env, deps.chat, p); } catch (e) { if (!(e instanceof Fail)) console.error(e); brief = fallbackBrief(p); }
   const siblings = await siblingsOf(db, p);
   const source = [p.name, p.category, p.price, p.facts, ...siblings.flatMap(s => [s.name, s.price_thb, s.facts])].join(' ');
   const issues = [];
   for (let attempt = 0; attempt < 2; attempt++) {
-    const strategy = chooseStrategy(p, brief, { hist, siblings, learned, rank: rank + attempt });
+    const strategy = chooseStrategy(p, brief, { hist, siblings, rank: rank + attempt });
     let drafted;
     try { drafted = await write(env, deps.chat, { p, brief, strategy, tone, siblings, hist, issues }); }
     catch (e) { if (!(e instanceof Fail)) console.error(e); issues.push(e instanceof Fail ? e.message : 'AI ผิดพลาด'); break; } // provider trouble: the old writer decides what happens next
@@ -219,21 +220,12 @@ export async function recordPost(env, draftId, p, meta, imageSource = '') {
 export async function marketingApi(env, deps, m, id, body) {
   const db = env.DB;
   await ensureMarketing(db);
-  if (m === 'GET' && id === 'insights') return [await insights(db)];
-  if (m === 'GET' && id === 'ranking') return [await ranking(db)];
-  if (m === 'GET' && id === 'mix') {
-    const l = await learn(db), recent = (await history(db, 20)).filter(h => BUCKETS[h.bucket]);
-    return [{ target: l.mix.target, adapted: l.mix.adapted, reason: l.mix.reason, recent_posts: recent.length,
-      actual: Object.fromEntries(Object.keys(BUCKETS).map(b => [b, recent.length ? +(recent.filter(h => h.bucket === b).length * 100 / recent.length).toFixed(1) : null])) }];
-  }
   if (m === 'GET' && id === 'history') {
     return [(await db.prepare(`SELECT h.id, h.draft_id, h.created_at, p.name, h.bucket, h.angle, h.hook_type, h.hook, h.cta_type, h.cta, h.visual_style, h.image_source, h.fallback,
-      d.post_url, mt.reach, mt.views, mt.reactions, mt.comments, mt.shares, mt.saves, mt.link_clicks, mt.conversions, mt.sales
-      FROM content_history h LEFT JOIN products p ON p.id=h.product_id LEFT JOIN drafts d ON d.id=h.draft_id LEFT JOIN post_metrics mt ON mt.draft_id=h.draft_id ORDER BY h.id DESC LIMIT 50`).all()).results];
+      d.post_url
+      FROM content_history h LEFT JOIN products p ON p.id=h.product_id LEFT JOIN drafts d ON d.id=h.draft_id ORDER BY h.id DESC LIMIT 50`).all()).results];
   }
   if (m !== 'POST') return null;
-  if (id === 'metrics') return [await saveManual(db, await body()), 201];
-  if (id === 'sync') return [await syncMetrics(env, { limit: 10 })];
   if (id === 'plan') {
     // preview only: nothing is saved, posted or recorded in the history
     const b = await body();

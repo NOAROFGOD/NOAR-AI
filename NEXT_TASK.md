@@ -16,3 +16,10 @@
 - เอา snow.js (ธีมคริสต์มาส) ออกแล้ว
 - แฮชแท็กทุกโพสต์ (src/hashtags.js): แท็กกระแส Facebook + แท็กตามหมวด + แท็กเฉพาะสินค้า (AI คิดเพิ่ม, ถ้า AI ล้มใช้ชุดสำเร็จรูป) ตัดแท็กที่มีตัวเลข/คำเสี่ยงออกเพื่อไม่ให้ชนตัวตรวจแคปชัน; แคปชันที่ผู้ใช้เขียนเองก็ได้แท็กถ้ายังไม่มี #
 - เทสต์ 47/47 ผ่าน, ไม่มี migration ใหม่
+
+# Checkpoint: UI redesign v2 (เมนูสามขีด)
+- index.html / style.css / fx.js เขียนใหม่ทั้งหมด: drawer ซ้ายมือ (กดสามขีด) แยกหมวด, หน้าละหมวด (#home #find #waiting #queued #posted #schedule #page #logs #settings), ลิงก์เก่า #dashboard/#service/#analysis ยังเปิดได้
+- เอาแท็บ Analysis ออกจากหน้าเว็บ และลบฝั่งเซิร์ฟเวอร์ด้วย: src/performance.js, endpoint ranking/insights/mix/metrics/sync, cron ดึงตัวเลข Facebook; ใช้สัดส่วนเนื้อหาคงที่ 40/30/20/10
+- app.js: route ใหม่ + drawer (Esc, แตะฉากหลัง, inert, คืน focus); boost.js: ปรับให้เข้ากับหน้าใหม่
+- เทสต์ 64/64 ผ่าน (ตัดเทสต์ส่วนวิเคราะห์ 10 ตัว), ทดสอบหน้าเว็บด้วย Chromium + ข้อมูลจำลอง (มือถือ/เดสก์ท็อป/โหมดมืด) ไม่มี error
+- ยังไม่ได้ทดสอบกับ API จริงและบนมือถือจริง

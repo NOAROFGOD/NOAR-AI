@@ -11,7 +11,6 @@ Cloudflare Worker ตัวเดียว: เสิร์ฟ `public/` แล�
 | src/auto.js | งานตามเวลา รายงาน สถิติ |
 | src/marketing.js | วิเคราะห์สินค้า กลยุทธ์ เขียนแคปชัน กันซ้ำ API /api/marketing |
 | src/diversity.js | ความคล้ายของข้อความ คำต้องห้าม |
-| src/performance.js | ดึง/กรอกตัวเลข วิเคราะห์ผล ปรับสัดส่วน จัดอันดับโพสต์ (ranking) สำหรับแท็บ Analysis |
 | src/visual.js, mktdb.js | แผนภาพและ Interface บริการภาพ, ตารางของ Marketing Engine |
 | public/boost.js | ฟีเจอร์ช่วยจัดการฝั่งหน้าเว็บ (ครอบ render/api/say/act ของ app.js) ดู FEATURES.md |
 | src/guard.js, fail.js | Rate limit, ขนาด body, headers, audit, error |

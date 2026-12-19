@@ -5,8 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import worker from '../src/worker.js';
 import { checkClaims } from '../src/claims.js';
 import { similarity, lint, capEmoji, emojiCount } from '../src/diversity.js';
-import { groundBrief, fallbackBrief, chooseStrategy, composeCaption, recordPost, getBrief, DISCLOSURE, BUCKETS } from '../src/marketing.js';
-import { aggregate, rankBonus, mixFrom, learn, insights, syncMetrics, saveManual, ranking, BASE_MIX } from '../src/performance.js';
+import { groundBrief, fallbackBrief, chooseStrategy, composeCaption, recordPost, getBrief, DISCLOSURE, BUCKETS, BASE_MIX } from '../src/marketing.js';
 import { planVisual } from '../src/visual.js';
 import { tick } from '../src/autopilot.js';
 import { ensureMarketing } from '../src/mktdb.js';
@@ -201,133 +200,14 @@ test('visual plan: style follows the angle, comparison needs evidence, real phot
   assert.ok(/No product, no logo, no text/.test(own.ai_prompt));
 });
 
-// ---------- performance ----------
-const published = async (e, n, meta, metrics) => {
-  await call(e, 'products/1/drafts', 'POST', { caption: 'c' + n });
-  await e.DB.prepare("UPDATE drafts SET status='published', post_url=?, published_at=datetime('now','-1 day') WHERE id=?").bind('https://www.facebook.com/1_' + n, n).run();
-  await recordPost(e, n, await getP(e), { category: 'x', bucket: 'educational', hook: 'h' + n, body: 'b' + n, ...meta }, 'web_image');
-  if (metrics) await saveManual(e.DB, { draft_id: n, ...metrics });
-};
-
-test('insights: no data means "no data", never zeros; numbers are exactly what was recorded', async () => {
-  const e = env(); await addProduct(e);
-  const none = await insights(e.DB);
-  assert.deepEqual([none.status, none.measured_posts, none.groups.angle.items.length], ['no_data', 0, 0]);
-  assert.match(none.message, /ไม่เดา/);
-  await published(e, 1, { angle: 'problem_solution', hook_type: 'question', cta_type: 'details' }, { views: 1000, link_clicks: 30, reactions: 40, comments: 5, shares: 5 });
-  await published(e, 2, { angle: 'problem_solution', hook_type: 'question', cta_type: 'details' }, { views: 1000, link_clicks: 10, reactions: 10 });
-  const r = await insights(e.DB);
-  const g = r.groups.angle.items.find(x => x.key === 'problem_solution');
-  assert.deepEqual([g.n, g.ctr, g.n_ctr, g.engagement_rate, g.confidence], [2, 0.02, 2, 0.03, 'insufficient']);
-  assert.equal(g.avg_reach, null); // reach was never recorded: stays unknown
-  assert.ok(r.unavailable.length >= 2);
-});
-
-test('learning: a group needs enough posts, ranking uses CTR, and the owner-written posts are not an angle', () => {
-  const rows = (n, clicks) => Array.from({ length: n }, () => ({ views: 1000, link_clicks: clicks, reactions: 1 }));
-  const groups = { a: aggregate(rows(3, 30)), b: aggregate(rows(3, 10)), c: aggregate(rows(2, 90)) };
-  const r = rankBonus(groups);
-  assert.deepEqual([r.metric, r.bonus], ['ctr', { a: 1, b: 0 }]); // c has only 2 posts: ignored
-  assert.deepEqual(rankBonus({ a: aggregate(rows(3, 30)) }).bonus, {}); // nothing to compare with
-});
-
-test('content mix: base 40/30/20/10 until enough measured posts; then moves by at most 10 points and sales stays capped', () => {
-  const g = (n, clicks) => aggregate(Array.from({ length: n }, () => ({ views: 1000, link_clicks: clicks })));
-  assert.deepEqual(mixFrom({}, 0).target, BASE_MIX);
-  assert.equal(mixFrom({ educational: g(6, 50), sales: g(6, 5) }, 10).adapted, false); // total below 20
-  const m = mixFrom({ educational: g(6, 50), discovery: g(6, 20), review: g(6, 10), sales: g(6, 90) }, 24);
-  assert.equal(m.adapted, true);
-  assert.ok(Math.abs(m.target.educational + m.target.discovery + m.target.review + m.target.sales - 100) < 0.5);
-  assert.ok(m.target.sales <= 20 * 100 / 90 + 0.5 && m.target.sales >= 5);
-  for (const k of Object.keys(BASE_MIX)) assert.ok(Math.abs(m.target[k] - BASE_MIX[k]) <= 12, k);
-  assert.ok(m.target.sales > BASE_MIX.sales && m.target.educational > m.target.discovery - 15);
-});
-
-test('learning feeds back: a measured winner breaks ties, but a recently used angle still rests', async () => {
-  const e = env(); await addProduct(e);
-  for (let i = 1; i <= 6; i++) await published(e, i, { angle: i % 2 ? 'problem_solution' : 'curiosity', hook_type: 'question', cta_type: 'details' }, { views: 1000, link_clicks: i % 2 ? 50 : 5 });
-  const L = await learn(e.DB);
-  assert.equal(L.bonus.angle.problem_solution, 1);
-  const p = { name: 'ของ', price: 100, facts: 'ชาร์จผ่าน USB' };
-  assert.equal(chooseStrategy(p, rich, { hist: [], siblings: [], learned: L }).angle, 'problem_solution');
-  // educational is under-used in this history, so it is the bucket again; its winning angle was just used and rests
-  const hist = [h('educational', 'problem_solution'), h('discovery', 'desire'), h('discovery', 'desire'), h('discovery', 'lifestyle'), h('review', 'practical_review'), h('sales', 'value')];
-  assert.equal(chooseStrategy(p, rich, { hist, siblings: [], learned: L }).angle, 'curiosity');
-});
-
-test('clicked but not sold: listed only when the owner typed zero sales', async () => {
-  const e = env(); await addProduct(e);
-  await published(e, 1, { angle: 'a' }, { views: 500, link_clicks: 40 });
-  await published(e, 2, { angle: 'b' }, { views: 500, link_clicks: 40, conversions: 0 });
-  assert.deepEqual((await insights(e.DB)).clicked_not_sold.map(x => x.draft_id), [2]);
-});
-
-// ---------- Facebook insights sync ----------
-const FBENV = { FB_PAGE_ID: '1', FB_PAGE_TOKEN: 'tok', FB_API_VERSION: 'v1' };
-test('metrics sync: reads what Facebook returns, leaves retired or forbidden metrics empty, never invents', async t => {
-  const e = env(FBENV); await addProduct(e);
-  await published(e, 1, { angle: 'a' }); await e.DB.prepare("UPDATE drafts SET published_at=datetime('now','-1 day') WHERE id=1").run();
-  const seen = [];
-  t.mock.method(globalThis, 'fetch', async url => {
-    const u = String(url); seen.push(u);
-    if (u.includes('post_media_view')) return Response.json({ data: [{ values: [{ value: 1200 }] }] });
-    if (u.includes('post_total_media_view_unique')) return Response.json({ error: { message: 'metric not supported', code: 100 } }, { status: 400 });
-    if (u.includes('post_clicks_by_type')) return Response.json({ data: [{ values: [{ value: { 'link clicks': 37, 'photo view': 9 } }] }] });
-    return Response.json({ reactions: { summary: { total_count: 25 } }, comments: { summary: { total_count: 4 } } });
-  });
-  assert.deepEqual(await syncMetrics(e), { synced: 1, failed: 0 });
-  const m = await e.DB.prepare('SELECT * FROM post_metrics WHERE draft_id=1').first();
-  assert.deepEqual([m.views, m.reach, m.link_clicks, m.reactions, m.comments, m.shares, m.saves, m.sales], [1200, null, 37, 25, 4, 0, null, null]);
-  assert.match(m.errors, /post_total_media_view_unique/);
-  assert.ok(seen.every(u => u.startsWith('https://graph.facebook.com/v1/1_1')));
-  assert.deepEqual(await syncMetrics(e), { synced: 0, failed: 0 }); // synced less than 12 hours ago
-  assert.deepEqual(await syncMetrics({ ...e, FB_PAGE_TOKEN: '' }), { skipped: 'no_facebook' });
-});
-
-test('metrics sync: a manual saves figure survives a later automatic sync; rate limit stops the run', async t => {
-  const e = env(FBENV); await addProduct(e);
-  await published(e, 1, { angle: 'a' }, { saves: 7 }); await published(e, 2, { angle: 'b' });
-  await e.DB.prepare("UPDATE post_metrics SET synced_at=datetime('now','-1 day')").run();
-  let n = 0, limited = true;
-  t.mock.method(globalThis, 'fetch', async url => {
-    n++;
-    if (String(url).includes('insights')) return limited ? Response.json({ error: { message: 'limit', code: 4 } }, { status: 400 }) : Response.json({ data: [] });
-    return Response.json({ reactions: { summary: { total_count: 3 } }, comments: { summary: { total_count: 0 } } });
-  });
-  // post 2 has never been measured, so it goes first; Facebook says "too many calls" and the run stops there
-  const r = await syncMetrics(e);
-  assert.deepEqual([r.synced, r.stopped, n], [1, 'rate_limited', 2]);
-  assert.equal((await e.DB.prepare('SELECT count(*) AS n FROM post_metrics WHERE draft_id=1 AND reactions IS NULL').first()).n, 1); // post 1 untouched
-  limited = false;
-  await e.DB.prepare("UPDATE post_metrics SET synced_at=datetime('now','-1 day')").run();
-  assert.equal((await syncMetrics(e)).synced, 2);
-  const m = await e.DB.prepare('SELECT * FROM post_metrics WHERE draft_id=1').first();
-  assert.deepEqual([m.saves, m.reactions, m.views, m.source], [7, 3, null, 'mixed']); // manual number kept, API number added, missing stays unknown
-});
-
-test('manual metrics API: validates, only for published posts, partial update keeps other fields', async () => {
-  const e = env(); await addProduct(e);
-  await call(e, 'products/1/drafts', 'POST', { caption: 'c' });
-  assert.equal((await call(e, 'marketing/metrics', 'POST', { draft_id: 1, views: 5 })).status, 404); // not published
-  await e.DB.prepare("UPDATE drafts SET status='published', published_at=CURRENT_TIMESTAMP WHERE id=1").run();
-  assert.equal((await call(e, 'marketing/metrics', 'POST', { draft_id: 1, views: -5 })).status, 400);
-  assert.equal((await call(e, 'marketing/metrics', 'POST', { draft_id: 1 })).status, 400);
-  assert.equal((await call(e, 'marketing/metrics', 'POST', { draft_id: 1, views: 100, sales: 250.5 })).status, 201);
-  await call(e, 'marketing/metrics', 'POST', { draft_id: 1, saves: 3 });
-  const m = await e.DB.prepare('SELECT views, saves, sales FROM post_metrics WHERE draft_id=1').first();
-  assert.deepEqual([m.views, m.saves, m.sales], [100, 3, 250.5]);
-});
-
 // ---------- API + autopilot integration ----------
-test('API: plan previews strategy and caption without saving; insights and mix answer without data', async t => {
+const FBENV = { FB_PAGE_ID: '1', FB_PAGE_TOKEN: 'tok', FB_API_VERSION: 'v1' };
+test('API: plan previews strategy and caption without saving', async t => {
   const e = env(); mockAI(t); await addProduct(e);
   const plan = await (await call(e, 'marketing/plan', 'POST', { product_id: 1 })).json();
   assert.ok(plan.caption.includes('https://s.example/1') && plan.strategy.angle && plan.brief.benefits.length && Array.isArray(plan.warnings));
   assert.equal((await e.DB.prepare('SELECT count(*) AS n FROM drafts').first()).n, 0);
   assert.equal((await call(e, 'marketing/plan', 'POST', { product_id: 99 })).status, 404);
-  assert.equal((await (await call(e, 'marketing/insights')).json()).status, 'no_data');
-  const mix = await (await call(e, 'marketing/mix')).json();
-  assert.deepEqual([mix.target, mix.adapted, mix.recent_posts], [BASE_MIX, false, 0]);
   assert.deepEqual(await (await call(e, 'marketing/history')).json(), []);
   assert.equal((await call(e, 'marketing/nope', 'POST', {})).status, 404);
 });
@@ -368,37 +248,12 @@ test('integration: a marketing failure never blocks posting (falls back to the o
   assert.equal((await e.DB.prepare("SELECT count(*) AS n FROM drafts WHERE status='published'").first()).n, 1);
 });
 
-test('migration 0016 and lazy creation agree: both create the same three tables', async () => {
+test('migration 0016 and lazy creation agree: both create the same two tables', async () => {
   const e = env();
-  const names = (await e.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('content_history','post_metrics','product_briefs')").all()).results.map(r => r.name).sort();
-  assert.deepEqual(names, ['content_history', 'post_metrics', 'product_briefs']);
+  const names = (await e.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('content_history','product_briefs')").all()).results.map(r => r.name).sort();
+  assert.deepEqual(names, ['content_history', 'product_briefs']);
   const bare = new DatabaseSync(':memory:'); bare.exec('CREATE TABLE products(id INTEGER PRIMARY KEY)');
   const db = { prepare: q => ({ run: async () => bare.prepare(q).run() }) };
   await ensureMarketing(db);
-  assert.equal(bare.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name IN ('content_history','post_metrics','product_briefs')").get().n, 3);
-});
-
-test('ranking: posts are ordered by views, posts without a views figure come last with no rank and no invented zero', async () => {
-  const e = env(); await addProduct(e);
-  await published(e, 1, { angle: 'a' }, { views: 300, reactions: 30, comments: 6, shares: 4, link_clicks: 12 });
-  await published(e, 2, { angle: 'b' }, { views: 1200, reach: 900 });
-  await published(e, 3, { angle: 'c' });
-  await published(e, 4, { angle: 'd' }, { reactions: 5 }); // some number, but no views
-  const r = await ranking(e.DB);
-  assert.deepEqual(r.posts.map(p => [p.draft_id, p.rank]), [[2, 1], [1, 2], [4, null], [3, null]]);
-  assert.deepEqual([r.total_posts, r.measured_posts, r.total_views, r.avg_views, r.total_clicks], [4, 2, 1500, 750, 12]);
-  const one = r.posts.find(p => p.draft_id === 1);
-  assert.deepEqual([one.engagement, one.engagement_rate, one.ctr], [40, 0.1333, 0.04]);
-  const two = r.posts.find(p => p.draft_id === 2);
-  assert.deepEqual([two.reactions, two.engagement, two.engagement_rate, two.ctr, two.link_clicks], [null, null, null, null, null]);
-  assert.equal(r.posts.find(p => p.draft_id === 3).views, null);
-  // through the API, and the dashboard "clear" button does not hide posts from the analysis
-  await call(e, 'autopilot/clear', 'POST', { what: 'results' });
-  const api = await (await call(e, 'marketing/ranking')).json();
-  assert.equal(api.total_posts, 4);
-});
-
-test('ranking: empty page gives empty totals, not zeros', async () => {
-  const e = env(); await addProduct(e);
-  assert.deepEqual(await ranking(e.DB), { total_posts: 0, measured_posts: 0, total_views: null, avg_views: null, total_clicks: null, posts: [] });
+  assert.equal(bare.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name IN ('content_history','product_briefs')").get().n, 2);
 });

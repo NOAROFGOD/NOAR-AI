@@ -16,28 +16,18 @@
 5. **วางแผนภาพ** (`src/visual.js`) เลือกสไตล์ A–F ตามมุม ใช้ภาพจริงของเจ้าของ/เว็บก่อน ใช้ภาพ AI เมื่อไม่มีภาพเท่านั้น (ยังติดป้าย "ภาพประกอบสร้างด้วย AI")
 6. **บันทึกประวัติ** (`content_history`) เมื่อโพสต์สำเร็จจริงเท่านั้น (ถ้าโพสต์ล้ม draft ถูกลบและไม่มีประวัติ)
 
-## Performance Learning (`src/performance.js`)
-- cron ทุก 15 นาทีดึงตัวเลขจาก Graph API ครั้งละไม่เกิน 5 โพสต์ ไม่ถี่กว่า 12 ชม./โพสต์ นาน 14 วันหลังโพสต์
-- เมตริกที่ขอ: reactions/comments/shares (จากโพสต์), `post_media_view` (views), `post_total_media_view_unique` (reach), `post_clicks_by_type` (link clicks) ขอทีละตัว ตัวที่ถูกยกเลิกหรือไม่มีสิทธิ์จะเป็น NULL ตัวอื่นยังบันทึก ชื่อเมตริกตรวจกับเอกสาร Meta เมื่อ 18 ธ.ค. 2026 (`post_impressions*` ถูกยกเลิกแล้ว) ต้องมีสิทธิ์ `read_insights` และ `pages_read_engagement`
-- กรอกเองได้ที่ `POST /api/marketing/metrics` (saves, conversions, sales ฯลฯ) ค่าที่กรอกไม่ถูกลบเมื่อ sync ครั้งถัดไป
-- **ไม่มีตัวเลข = NULL = "ไม่มีข้อมูล"** ไม่เคยเติม 0 หรือเดา
-- นิยาม: CTR = link_clicks ÷ views, Engagement rate = (reactions+comments+shares+saves ที่ทราบ) ÷ views
-- กลุ่มที่มี < 3 โพสต์ไม่มีผลต่อกลยุทธ์ สัดส่วน 40/30/20/10 ปรับได้เมื่อมีโพสต์ที่วัดผลแล้ว ≥ 20 และแต่ละ bucket ≥ 5 โพสต์ ขยับได้ไม่เกิน 10 จุด และ "ขายตรง" ไม่เกิน 20%
+## สัดส่วนเนื้อหา
+- ใช้สัดส่วนคงที่ 40/30/20/10 (ให้ความรู้ / ค้นพบ / รีวิว / ขายตรง) หมุนเวียนมุม Hook CTA ไม่ให้ซ้ำ ไม่มีการดึงหรือเรียนรู้จากตัวเลขของโพสต์ (ตัดส่วนวิเคราะห์ผลออกแล้ว)
 
 ## API (ต้องใช้ ADMIN_TOKEN เหมือนเส้นทางอื่น)
 | Method / Path | หน้าที่ |
 |---|---|
 | POST /api/marketing/plan `{product_id}` | ดูตัวอย่าง brief + กลยุทธ์ + แคปชัน + แผนภาพ ไม่บันทึก ไม่โพสต์ (ใช้โควตา AI) |
-| GET /api/marketing/insights | วิเคราะห์ผลตาม Hook / มุม / CTA / bucket / หมวด / สไตล์ภาพ / แหล่งภาพ |
-| GET /api/marketing/mix | สัดส่วนเป้าหมาย เทียบกับที่โพสต์จริง |
-| GET /api/marketing/history | 50 โพสต์ล่าสุด พร้อมตัวเลข |
-| POST /api/marketing/sync | ดึงตัวเลขจาก Facebook ตอนนี้ |
-| POST /api/marketing/metrics | กรอกตัวเลขเอง |
+| GET /api/marketing/history | 50 โพสต์ล่าสุดที่ระบบบันทึกไว้ (มุม Hook CTA สไตล์ภาพ) |
 
 ## ตั้งค่า
 - `npm run db:remote` (migration 0016; ถ้าลืม ระบบสร้างตารางให้เองตอนใช้ครั้งแรก)
 - ไม่มี Environment Variable ที่ต้องเพิ่ม ตัวเลือก: `IMAGE_PROVIDER` (`workers-ai` ค่าเริ่มต้น หรือ `none`) เพื่อต่อบริการสร้างภาพอื่นภายหลังผ่าน `registerProvider` ใน visual.js
-- ให้ Page Token มีสิทธิ์ `read_insights` และ `pages_read_engagement` ถ้าต้องการให้ดึงตัวเลขอัตโนมัติ
 
 ## ข้อจำกัด
 ดู KNOWN_LIMITATIONS.md หัวข้อ Marketing Engine

@@ -7,7 +7,6 @@ import { fbReady, checkUsage } from './facebook.js';
 import { checkClaims } from './claims.js';
 import { tagLine } from './hashtags.js';
 import { composeCaption, recordPost, marketingApi } from './marketing.js';
-import { syncMetrics } from './performance.js';
 import { Fail } from './fail.js';
 import { serveImage, saveUpload, ensure } from './store.js';
 import { withFb, saveFb, logoutFb } from './settings.js';
@@ -282,7 +281,6 @@ export default {
     await runDue(env.DB, q => research(env, q));
     if ((await env.DB.prepare('SELECT enabled FROM autopilot WHERE id=1').first())?.enabled) await refill(env, PILOT).catch(console.error);
     await tick(env, PILOT).catch(console.error);
-    await syncMetrics(env).catch(console.error); // numbers for the learning engine; skipped quietly when Facebook is not connected
   },
   async fetch(req, env) {
     try {

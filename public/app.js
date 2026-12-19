@@ -198,6 +198,7 @@ function renderWaiting() {
       delete typed[p.id + 'url'];
     });
   }
+  empty(list, 'ยังไม่มีสินค้ารอลิงก์');
 }
 
 function render(force) {
@@ -207,12 +208,11 @@ function render(force) {
   skew = data.now - Date.now();
   renderNext();
   renderFilters();
-  const problem = !data.enabled ? 'ระบบหยุดอยู่ ดูรายละเอียดที่ Service' : !ready.ai || !ready.facebook ? 'ยังตั้งค่าไม่ครบ ระบบจึงยังโพสต์ไม่ได้ ดูที่ Service' : '';
+  const problem = !data.enabled ? 'ระบบหยุดอยู่ กดเปิดระบบได้ที่หน้าภาพรวม' : !ready.ai || !ready.facebook ? 'ยังตั้งค่าไม่ครบ ระบบจึงยังโพสต์ไม่ได้ ดูความพร้อมของระบบด้านล่าง' : '';
   $('alert').textContent = problem;
   $('alert').hidden = !problem;
   // do not rebuild the form while the user is typing in it
   if (force || !$('waiting').contains(document.activeElement)) renderWaiting();
-  $('waiting-box').hidden = !data.waiting.length;
   $('c-waiting').textContent = data.waiting.length;
   $('c-queued').textContent = data.queued.length;
   $('c-results').textContent = data.results.length;
@@ -242,6 +242,9 @@ function render(force) {
   $('state').textContent = !data.enabled ? 'ระบบหยุดอยู่' : data.busy ? 'ระบบกำลังทำงาน' : 'ระบบเปิดอยู่';
   if (data.note) el('small', data.note, $('state'));
   $('toggle').textContent = data.enabled ? 'หยุดระบบ' : 'เปิดระบบ';
+  $('toggle').className = data.enabled ? 'quiet' : '';
+  $('side-state').textContent = !data.enabled ? 'ระบบหยุดอยู่' : data.busy ? 'ระบบกำลังทำงาน' : !ready.ai || !ready.facebook ? 'ตั้งค่ายังไม่ครบ' : 'ระบบเปิดอยู่';
+  $('side-dot').className = 'dot ' + (!data.enabled ? 'off' : data.busy ? 'busy' : !ready.ai || !ready.facebook ? 'warn' : 'on');
   if (document.activeElement !== $('price')) $('price').value = data.priceRange;
   $('perday').value = data.per_day;
   $('perday').disabled = data.times.length > 0;
@@ -269,22 +272,41 @@ function render(force) {
   empty($('logs'), 'ยังไม่มี log');
 }
 
+const PAGES = ['home', 'find', 'waiting', 'queued', 'posted', 'schedule', 'page', 'logs', 'settings'];
+const ALIAS = { dashboard: 'home', service: 'page', analysis: 'home' }; // old bookmarks
+const curPage = () => { const h = location.hash.slice(1), p = ALIAS[h] || h; return PAGES.includes(p) ? p : 'home'; };
+const side = $('side'), menuBtn = $('menu'), wide = matchMedia('(min-width:1024px)');
+function setSide(open) {
+  open = open && !wide.matches;
+  const was = document.body.classList.contains('side-open'), hadFocus = side.contains(document.activeElement);
+  document.body.classList.toggle('side-open', open);
+  menuBtn.setAttribute('aria-expanded', String(open));
+  side.inert = !open && !wide.matches;
+  if (open && !was) (side.querySelector('a[aria-current]') || side.querySelector('a')).focus({ preventScroll: true });
+  if (!open && was && hadFocus) menuBtn.focus({ preventScroll: true });
+}
+const openSide = () => setSide(true), closeSide = () => setSide(false);
+menuBtn.onclick = () => setSide(!document.body.classList.contains('side-open'));
+$('side-close').onclick = closeSide;
+$('scrim').onclick = closeSide;
+side.addEventListener('click', ev => { if (ev.target.closest('a')) closeSide(); });
+addEventListener('keydown', ev => { if (ev.key === 'Escape' && document.body.classList.contains('side-open')) closeSide(); });
+wide.onchange = () => setSide(false);
+side.inert = !wide.matches;
+let routed = false;
 function route() {
-  const page = ['#service', '#analysis'].includes(location.hash) ? location.hash.slice(1) : 'dashboard';
-  for (const s of document.querySelectorAll('section')) s.hidden = s.id !== page;
-  for (const a of document.querySelectorAll('nav a')) {
+  const page = curPage();
+  for (const s of document.querySelectorAll('main > section')) s.hidden = s.id !== 'pg-' + page;
+  for (const a of side.querySelectorAll('nav a')) {
     if (a.hash === '#' + page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   }
-  slide();
+  closeSide();
   scrollTo({ top: 0 });
-  if (page === 'analysis') loadAnalysis();
-}
-function slide() {
-  const cur = document.querySelector('nav a[aria-current]'), pill = document.querySelector('nav .pill');
-  if (cur && pill) { pill.style.width = cur.offsetWidth + 'px'; pill.style.transform = 'translateX(' + cur.offsetLeft + 'px)'; }
+  if (routed) $('pg-' + page).querySelector('h1')?.focus({ preventScroll: true });
+  routed = true;
 }
 const refresh = async force => { data = await api('autopilot'); render(force); };
-const WHY = { off: 'ระบบหยุดอยู่ เปิดระบบที่แท็บ Service', no_link: 'ยังไม่มีสินค้าที่มีลิงก์ จึงไม่มีอะไรให้โพสต์', no_facebook: 'ยังตั้งค่า Facebook ไม่ครบ ดูที่ Service' };
+const WHY = { off: 'ระบบหยุดอยู่ กดเปิดระบบที่หน้าภาพรวม', no_link: 'ยังไม่มีสินค้าที่มีลิงก์ จึงไม่มีอะไรให้โพสต์', no_facebook: 'ยังไม่ได้เชื่อมเพจ Facebook ไปที่เมนู เพจ Facebook' };
 const SKIP = { off: 'ระบบหยุดอยู่ เปิดระบบก่อน', busy: 'ระบบกำลังโพสต์อยู่ รอสักครู่', waiting_link: 'ไม่มีสินค้าที่มีลิงก์พร้อมโพสต์', no_facebook: 'ยังตั้งค่า Facebook ไม่ครบ' };
 const clock = ms => { const s = Math.max(0, Math.floor(ms / 1000)), p = n => String(n).padStart(2, '0'); return p(Math.floor(s / 3600)) + ':' + p(Math.floor(s % 3600 / 60)) + ':' + p(s % 60); };
 function renderNext() {
@@ -292,11 +314,13 @@ function renderNext() {
   $('postnow').disabled = !data.enabled || data.busy;
   $('next-why').textContent = n.at ? 'ระบบเช็กทุก 15 นาที ตามเวลาและโควตาต่อวัน' : WHY[n.why] || '';
   clearInterval(tick1);
+  $('next-time').classList.remove('long');
   if (!n.at) { $('next-time').textContent = '-'; return; }
   const left = () => Date.parse(n.at) - (Date.now() + skew);
   const draw = () => {
     const ms = left();
     $('next-time').textContent = data.busy ? 'กำลังโพสต์…' : ms > 0 ? 'อีก ' + clock(ms) : 'ถึงเวลาแล้ว รอรอบเช็กถัดไป';
+    $('next-time').classList.toggle('long', ms <= 0 || data.busy);
     // once the time has passed, look again now and then so the page follows what the system did
     if (ms <= 0 && Date.now() - refreshed > 30000) { refreshed = Date.now(); refresh(false).catch(() => {}); }
   };
@@ -360,89 +384,10 @@ $('m-save').onclick = () => act($('m-save'), async () => {
   for (const id of ['m-name', 'm-price', 'm-url', 'm-caption']) $(id).value = '';
   shots.length = 0; drawShots();
   render(true);
-  $('manual').open = false; $('queued-box').open = true;
+  location.hash = '#queued';
   say('บันทึกแล้ว รอ AI โพสต์');
 });
 
-// ---- Analysis tab: every published post, ranked ----
-let board = null;
-const num = n => n == null ? null : Number(n).toLocaleString('th-TH');
-const pct = n => n == null ? null : (n * 100).toLocaleString('th-TH', { maximumFractionDigits: 1 }) + '%';
-const SORTS = { views: r => r.views, reach: r => r.reach, engagement: r => r.engagement, link_clicks: r => r.link_clicks, newest: r => Date.parse(r.published_at.replace(' ', 'T') + 'Z') };
-const FIELDS = [['views', 'ยอดวิว'], ['reach', 'เข้าถึง'], ['reactions', 'รีแอคชัน'], ['comments', 'คอมเมนต์'], ['shares', 'แชร์'], ['link_clicks', 'คลิกลิงก์']];
-function sorted() {
-  const by = SORTS[$('a-sort').value], hasNum = r => by(r) != null;
-  // posts without the chosen number go last, in newest-first order; they get no rank
-  return [...board.posts].sort((a, b) => hasNum(a) !== hasNum(b) ? hasNum(b) - hasNum(a) : (by(b) ?? 0) - (by(a) ?? 0) || b.draft_id - a.draft_id);
-}
-function metricEditor(r, li) {
-  const box = el('details', '', li, 'edit');
-  el('summary', 'กรอกตัวเลขเอง', box);
-  el('small', 'ใส่เฉพาะช่องที่รู้ ช่องที่เว้นว่างจะไม่ถูกแก้ ดูตัวเลขได้ที่ Meta Business Suite', box);
-  const grid = el('div', '', box, 'metric-grid'), inputs = {};
-  for (const [key, label] of FIELDS) {
-    const wrap = el('label', label, grid);
-    const i = el('input', '', wrap); i.type = 'number'; i.min = '0'; i.inputMode = 'numeric'; i.placeholder = r[key] == null ? '-' : String(r[key]); i.setAttribute('aria-label', label + ' ' + r.name);
-    inputs[key] = i;
-  }
-  const save = el('button', 'บันทึกตัวเลข', box);
-  save.onclick = () => act(save, async () => {
-    const body = { draft_id: r.draft_id };
-    for (const [k, i] of Object.entries(inputs)) if (i.value !== '') body[k] = i.value;
-    await api('marketing/metrics', body);
-    await loadAnalysis(true);
-    say('บันทึกตัวเลขแล้ว');
-  });
-}
-function renderAnalysis() {
-  const b = board;
-  $('a-stats').classList.remove('loading');
-  countTo($('a-views'), b.total_views ?? 0); countTo($('a-avg'), b.avg_views ?? 0); countTo($('a-clicks'), b.total_clicks ?? 0);
-  const list = $('a-list');
-  list.replaceChildren();
-  const top = Math.max(1, ...b.posts.map(r => r.views || 0));
-  const by = SORTS[$('a-sort').value];
-  let rank = 0;
-  for (const r of sorted()) {
-    const li = el('li', '', list, 'arow');
-    const place = by(r) != null && $('a-sort').value !== 'newest' ? ++rank : null;
-    const head = el('div', '', li, 'rowhead');
-    el('span', place ?? '–', head, 'place' + (place && place <= 3 ? ' top' + place : ''));
-    if (r.image) { const i = el('img', '', head, 'thumb'); i.src = r.image; i.alt = ''; i.loading = 'lazy'; i.referrerPolicy = 'no-referrer'; } else el('span', '', head, 'noimg thumb');
-    const text = el('div', '', head, 'rowtext');
-    el('strong', r.name, text);
-    el('small', when(r.published_at), text);
-    const big = el('div', '', head, 'bignum');
-    el('strong', r.views == null ? 'ไม่มีข้อมูล' : num(r.views), big, r.views == null ? 'mute' : '');
-    el('small', 'วิว', big);
-    if (r.views != null) { const bar = el('div', '', li, 'bar'); el('i', '', bar).style.width = Math.max(2, r.views * 100 / top) + '%'; }
-    const row = el('div', '', li, 'chips');
-    const chip = (label, v, cls = 'price') => { if (v != null) el('span', label + ' ' + v, row, 'chip ' + cls); };
-    chip('เข้าถึง', num(r.reach)); chip('รีแอคชัน', num(r.reactions)); chip('คอมเมนต์', num(r.comments)); chip('แชร์', num(r.shares)); chip('คลิกลิงก์', num(r.link_clicks));
-    chip('ปฏิสัมพันธ์/วิว', pct(r.engagement_rate), 'high'); chip('คลิก/วิว', pct(r.ctr), 'high');
-    if (r.views == null) el('span', Date.now() - Date.parse(r.published_at.replace(' ', 'T') + 'Z') < 3 * 3600e3 ? 'เพิ่งโพสต์ รอดึงตัวเลข' : 'ยังไม่มีตัวเลข', row, 'chip thin');
-    const foot = el('div', '', li, 'actions');
-    if (r.post_url) link('เปิดโพสต์', r.post_url, foot);
-    if (r.synced_at) el('small', (r.source === 'manual' ? 'กรอกเอง ' : r.source === 'mixed' ? 'Facebook + กรอกเอง ' : 'จาก Facebook ') + when(r.synced_at), foot);
-    metricEditor(r, li);
-  }
-  empty(list, 'ยังไม่มีโพสต์บนเพจ เมื่อระบบโพสต์แล้วจะแสดงที่นี่');
-  $('a-note').textContent = b.total_posts ? 'มี ' + b.total_posts + ' โพสต์ มีตัวเลขวิว ' + b.measured_posts + ' โพสต์ ระบบดึงตัวเลขให้เองหลังโพสต์ 3 ชั่วโมง นานสุด 14 วัน ช่องที่ไม่มีข้อมูลจะไม่ถูกเดาเป็น 0' : '';
-}
-async function loadAnalysis(force) {
-  if (board && !force && Date.now() - board.at < 20000) return;
-  try { board = { ...await api('marketing/ranking'), at: Date.now() }; renderAnalysis(); } catch (e) { say(e.message); }
-}
-$('a-sort').onchange = () => board && renderAnalysis();
-const SYNC = { no_facebook: 'ยังตั้งค่า Facebook ไม่ครบ ดูที่ Service', bad_token: 'Page Token ใช้ไม่ได้ ตรวจที่ Service' };
-$('a-sync').onclick = () => act($('a-sync'), async () => {
-  say('กำลังดึงตัวเลขจาก Facebook');
-  const r = await api('marketing/sync', {});
-  await loadAnalysis(true);
-  say(r.skipped ? SYNC[r.skipped] || 'ยังดึงไม่ได้' : r.stopped ? 'Facebook จำกัดการเรียก ดึงได้ ' + r.synced + ' โพสต์ ลองใหม่ภายหลัง' : r.synced ? 'อัปเดตตัวเลข ' + r.synced + ' โพสต์แล้ว' : 'ยังไม่มีโพสต์ที่ต้องอัปเดต (ดึงได้หลังโพสต์ 3 ชั่วโมง ทุก 12 ชั่วโมง)');
-});
 addEventListener('hashchange', route);
-addEventListener('resize', slide);
-document.fonts?.ready.then(slide);
 route();
 setInterval(() => { if (!$('app').hidden && !document.hidden) refresh().catch(() => {}); }, 30000);

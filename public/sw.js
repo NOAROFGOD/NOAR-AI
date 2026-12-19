@@ -1,6 +1,6 @@
 // Offline shell only. Network first, so a new deploy shows up on the next load; the cache is just the fallback when offline.
 // /api/* is never cached or touched: data always comes live from the server.
-const V = 'noar-shell-v1', SHELL = ['/', '/style.css', '/app.js', '/boost.js', '/fx.js', '/icon.svg', '/manifest.webmanifest'];
+const V = 'noar-shell-v2', SHELL = ['/', '/style.css', '/app.js', '/boost.js', '/fx.js', '/icon.svg', '/manifest.webmanifest'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
 });

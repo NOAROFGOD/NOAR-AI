@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f1f4f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a1110" media="(prefers-color-scheme: dark)">
 <title>NOAR Affiliate</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,169 +14,224 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="NOAR">
 <meta name="mobile-web-app-capable" content="yes">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link href="style.css" rel="stylesheet">
 </head>
 <body>
-<div class="orb" aria-hidden="true"></div>
-<header class="top"><a class="brand" href="#dashboard"><i></i>NOAR</a></header>
-<nav aria-label="เมนูหลัก">
-  <span class="pill" aria-hidden="true"></span>
-  <a href="#dashboard">Dashboard</a>
-  <a href="#analysis">Analysis</a>
-  <a href="#service">Service</a>
-</nav>
+
+<header class="top">
+  <button id="menu" class="icon" type="button" aria-label="เปิดเมนู" aria-controls="side" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+  </button>
+  <a class="brand" href="#home"><i></i>NOAR</a>
+  <button id="rf" class="icon" type="button" title="รีเฟรช (กด r)" aria-label="รีเฟรชข้อมูล">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+  </button>
+</header>
+
+<div id="scrim" aria-hidden="true"></div>
+<aside id="side" aria-label="เมนู">
+  <div class="side-head">
+    <a class="brand" href="#home"><i></i>NOAR</a>
+    <button id="side-close" class="icon" type="button" aria-label="ปิดเมนู">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="side-state"><span id="side-dot" class="dot"></span><span id="side-state">กำลังโหลด</span></div>
+  <nav aria-label="หมวดหมู่">
+    <div class="group">
+      <a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg><span>ภาพรวม</span></a>
+    </div>
+    <div class="group" role="group" aria-labelledby="g-products">
+      <p class="grp" id="g-products">สินค้า</p>
+      <a href="#find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span>หาสินค้า</span></a>
+      <a href="#waiting"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span>รอลิงก์</span></a>
+      <a href="#queued"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg><span>รอโพสต์</span></a>
+      <a href="#posted"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg><span>โพสต์แล้ว</span></a>
+    </div>
+    <div class="group" role="group" aria-labelledby="g-system">
+      <p class="grp" id="g-system">ระบบ</p>
+      <a href="#schedule"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>ตารางโพสต์</span></a>
+      <a href="#page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2v6M15 2v6"/><path d="M6 8h12v4a6 6 0 0 1-12 0z"/><path d="M12 18v4"/></svg><span>เพจ Facebook</span></a>
+      <a href="#logs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Log การทำงาน</span></a>
+    </div>
+    <div class="group" role="group" aria-labelledby="g-other">
+      <p class="grp" id="g-other">อื่นๆ</p>
+      <a href="#settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>ตั้งค่าและสำรองข้อมูล</span></a>
+    </div>
+  </nav>
+</aside>
+
 <div id="app">
   <main>
-    <section id="dashboard">
-      <div class="hero rv">
-        <small class="eyebrow">NOAR Affiliate</small>
-        <h1>ภาพรวม<br><span class="grad">ที่เรียบง่าย</span></h1>
+
+    <!-- ภาพรวม -->
+    <section id="pg-home" class="page">
+      <header class="page-head">
+        <h1 tabindex="-1">ภาพรวม</h1>
+        <p class="sub">สถานะระบบและโพสต์ถัดไป</p>
         <p id="alert" class="alert" hidden></p>
+      </header>
+
+      <div class="next" id="next">
+        <div><small>โพสต์ถัดไป</small><strong id="next-time">-</strong><small id="next-why"></small></div>
+        <button id="postnow" type="button">โพสต์เลย</button>
       </div>
 
-      <dl class="stats loading rv">
+      <div class="sheet">
+        <div class="sheet-body split">
+          <div><small>สถานะระบบ</small><strong id="state" class="big"></strong></div>
+          <button id="toggle" type="button" class="quiet"></button>
+        </div>
+        <div class="sheet-head"><h2>ความพร้อมของระบบ</h2><b id="c-ready">-</b></div>
+        <ul id="ready"></ul>
+      </div>
+
+      <dl class="stats sheet loading">
         <div><dd id="n-published">0</dd><dt>โพสต์แล้ว</dt></div>
         <div><dd id="n-waiting">0</dd><dt>รอลิงก์จากคุณ</dt></div>
         <div><dd id="n-queued">0</dd><dt>รอโพสต์</dt></div>
       </dl>
+    </section>
 
-      <div class="card next rv" id="next">
-        <div><small>โพสต์ถัดไป</small><strong id="next-time">-</strong><small id="next-why"></small></div>
-        <button id="postnow">โพสต์เลย</button>
-      </div>
+    <!-- หาสินค้า -->
+    <section id="pg-find" class="page" hidden>
+      <header class="page-head">
+        <h1 tabindex="-1">หาสินค้า</h1>
+        <p class="sub">ให้ AI เสนอชื่อสินค้า หรือเพิ่มสินค้าเอง</p>
+      </header>
 
-      <div class="card finder rv">
-        <h2>ให้ AI หาสินค้า</h2>
-        <p class="sub">เลือกหมวดที่สนใจ หรือปล่อยให้ AI เลือกสินค้าที่กำลังเป็นกระแสให้</p>
-        <select id="cat-pick" aria-label="หมวดสินค้าที่ต้องการให้ AI หา"></select>
-        <div class="actions">
-          <button id="cat-go" class="quiet">ค้นหาในหมวดนี้</button>
-          <button id="auto-find">ให้ AI เลือกหมวดให้</button>
-        </div>
-        <details class="more"><summary>ตัวเลือกเพิ่มเติม</summary>
-          <input id="keyword" placeholder="พิมพ์ชื่อสินค้า เช่น หม้อทอดไร้น้ำมัน" aria-label="คำค้นสินค้า">
+      <div class="sheet finder">
+        <div class="sheet-head"><h2>ให้ AI หาสินค้า</h2></div>
+        <div class="sheet-body">
+          <p class="sub">เลือกหมวดที่สนใจ หรือปล่อยให้ AI เลือกสินค้าที่กำลังเป็นกระแสให้</p>
+          <select id="cat-pick" aria-label="หมวดสินค้าที่ต้องการให้ AI หา"></select>
           <div class="actions">
-            <select id="price" aria-label="ช่วงราคา"><option value="">ทุกราคา</option><option value="1-300">ไม่เกิน 300 บาท</option><option value="300-1000">300–1,000 บาท</option><option value="1000-3000">1,000–3,000 บาท</option><option value="3000-100000">3,000 บาทขึ้นไป</option></select>
-            <button id="find" class="quiet">ค้นหาด้วยคำนี้</button>
+            <button id="cat-go" type="button" class="quiet">ค้นหาในหมวดนี้</button>
+            <button id="auto-find" type="button">ให้ AI เลือกหมวดให้</button>
           </div>
-        </details>
+          <details class="more"><summary>ตัวเลือกเพิ่มเติม</summary>
+            <input id="keyword" placeholder="พิมพ์ชื่อสินค้า เช่น หม้อทอดไร้น้ำมัน" aria-label="คำค้นสินค้า">
+            <div class="actions">
+              <select id="price" aria-label="ช่วงราคา"><option value="">ทุกราคา</option><option value="1-300">ไม่เกิน 300 บาท</option><option value="300-1000">300–1,000 บาท</option><option value="1000-3000">1,000–3,000 บาท</option><option value="3000-100000">3,000 บาทขึ้นไป</option></select>
+              <button id="find" type="button" class="quiet">ค้นหาด้วยคำนี้</button>
+            </div>
+          </details>
+        </div>
       </div>
 
-      <details id="waiting-box" class="fold rv" hidden>
-        <summary><span>สินค้าที่รอลิงก์</span><b id="c-waiting">0</b></summary>
-        <ul id="waiting"></ul>
-      </details>
-
-      <details id="manual" class="fold rv">
-        <summary><span>ทำเอง</span><small>แนบรูป แคปชัน และลิงก์เอง</small></summary>
-        <div class="fold-body">
+      <div class="sheet" id="manual">
+        <div class="sheet-head"><h2>ทำเอง</h2><small>แนบรูป แคปชัน และลิงก์เอง</small></div>
+        <div class="sheet-body">
           <input id="m-name" placeholder="ชื่อสินค้า" aria-label="ชื่อสินค้า" autocomplete="off">
           <div class="actions"><select id="m-cat" aria-label="หมวดสินค้า"></select><input id="m-price" inputmode="decimal" placeholder="ราคา (ไม่ใส่ก็ได้)" aria-label="ราคา" autocomplete="off"></div>
           <input id="m-url" type="url" placeholder="วางลิงก์ affiliate (https://)" aria-label="ลิงก์ affiliate" autocomplete="off">
           <textarea id="m-caption" placeholder="แคปชัน (เว้นว่าง = AI เขียนให้ตอนโพสต์)" aria-label="แคปชัน"></textarea>
           <div id="m-shots" class="gallery"></div>
           <input id="m-file" type="file" accept="image/*" multiple hidden>
-          <div class="actions"><button id="m-pick" class="quiet">+ แนบรูป</button><button id="m-save">บันทึก รอ AI โพสต์</button></div>
+          <div class="actions"><button id="m-pick" type="button" class="quiet">+ แนบรูป</button><button id="m-save" type="button">บันทึก รอ AI โพสต์</button></div>
         </div>
-      </details>
+      </div>
+    </section>
 
-      <details id="queued-box" class="fold rv">
-        <summary><span>รอโพสต์</span><b id="c-queued">0</b></summary>
-        <div class="fold-body"><select id="f-queued" class="filter" aria-label="กรองตามหมวด"></select></div>
+    <!-- รอลิงก์ -->
+    <section id="pg-waiting" class="page" hidden>
+      <header class="page-head">
+        <h1 tabindex="-1">รอลิงก์ <b id="c-waiting">0</b></h1>
+        <p class="sub">สินค้าที่ AI หามา รอคุณใส่ลิงก์ affiliate</p>
+      </header>
+      <div class="sheet" id="waiting-box">
+        <div id="bulk" class="sheet-body"></div>
+        <ul id="waiting"></ul>
+      </div>
+    </section>
+
+    <!-- รอโพสต์ -->
+    <section id="pg-queued" class="page" hidden>
+      <header class="page-head">
+        <h1 tabindex="-1">รอโพสต์ <b id="c-queued">0</b></h1>
+        <p class="sub">สินค้าที่มีลิงก์แล้ว ระบบจะโพสต์ตามเวลาที่ตั้งไว้</p>
+      </header>
+      <div class="sheet" id="queued-box">
+        <div class="sheet-body toolbar"><select id="f-queued" class="filter" aria-label="กรองตามหมวด"></select></div>
         <ul id="queued"></ul>
-      </details>
+      </div>
+    </section>
 
-      <details id="results-box" class="fold rv">
-        <summary><span>โพสต์แล้ว</span><b id="c-results">0</b></summary>
-        <div class="fold-body actions"><select id="f-results" class="filter" aria-label="กรองตามหมวด"></select><button id="clear-results" class="quiet">เคลียร์</button></div>
+    <!-- โพสต์แล้ว -->
+    <section id="pg-posted" class="page" hidden>
+      <header class="page-head">
+        <h1 tabindex="-1">โพสต์แล้ว <b id="c-results">0</b></h1>
+        <p class="sub">สินค้าที่ขึ้นเพจเรียบร้อยแล้ว</p>
+      </header>
+      <div class="sheet" id="results-box">
+        <div class="sheet-body toolbar"><select id="f-results" class="filter" aria-label="กรองตามหมวด"></select><button id="clear-results" type="button" class="quiet">เคลียร์</button></div>
         <ul id="results"></ul>
-      </details>
+      </div>
     </section>
 
-    <section id="analysis" hidden>
-      <div class="hero rv">
-        <small class="eyebrow">NOAR Affiliate</small>
-        <h1>วิเคราะห์<br><span class="grad">ผลของแต่ละโพสต์</span></h1>
-        <p class="sub">จัดอันดับโพสต์บนเพจตามยอดวิว ตัวเลขมาจาก Facebook หรือที่คุณกรอกเอง</p>
-      </div>
-
-      <dl class="stats loading rv" id="a-stats">
-        <div><dd id="a-views">0</dd><dt>วิวรวม</dt></div>
-        <div><dd id="a-avg">0</dd><dt>วิวเฉลี่ยต่อโพสต์</dt></div>
-        <div><dd id="a-clicks">0</dd><dt>คลิกลิงก์รวม</dt></div>
-      </dl>
-
-      <div class="card rv" id="a-tools">
-        <div class="actions">
-          <select id="a-sort" aria-label="เรียงตาม">
-            <option value="views">เรียงตามยอดวิว</option>
-            <option value="reach">เรียงตามคนที่เข้าถึง</option>
-            <option value="engagement">เรียงตามปฏิสัมพันธ์</option>
-            <option value="link_clicks">เรียงตามคลิกลิงก์</option>
-            <option value="newest">โพสต์ล่าสุดก่อน</option>
-          </select>
-          <button id="a-sync" class="quiet">ดึงตัวเลขล่าสุด</button>
-        </div>
-        <small id="a-note"></small>
-      </div>
-
-      <ul id="a-list" class="rank rv"></ul>
-    </section>
-
-    <section id="service" hidden>
-      <div class="hero rv">
-        <small class="eyebrow">NOAR Affiliate</small>
-        <h1>ระบบ<br><span class="grad">ทำงานอัตโนมัติ</span></h1>
-      </div>
-
-      <div class="card status rv">
-        <div><small>สถานะ</small><strong id="state"></strong></div>
-        <button id="toggle" class="quiet"></button>
-      </div>
-
-      <details class="fold rv" open>
-        <summary><span>ความพร้อมของระบบ</span><b id="c-ready">-</b></summary>
-        <ul id="ready"></ul>
-      </details>
-
-      <details class="fold rv">
-        <summary><span>ตารางโพสต์</span><small>เวลาไทย</small></summary>
-        <div class="fold-body">
+    <!-- ตารางโพสต์ -->
+    <section id="pg-schedule" class="page" hidden>
+      <header class="page-head">
+        <h1 tabindex="-1">ตารางโพสต์</h1>
+        <p class="sub">ตั้งเวลาเป็นเวลาไทย</p>
+      </header>
+      <div class="sheet">
+        <div class="sheet-body">
           <label class="row">โพสต์ต่อวัน <select id="perday"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
           <input id="times" placeholder="เช่น 09:00, 12:30, 19:00 (เว้นว่าง = อัตโนมัติ)" aria-label="เวลาโพสต์" autocomplete="off">
-          <div class="actions"><button id="times-save">บันทึกเวลา</button></div>
+          <div class="actions"><button id="times-save" type="button">บันทึกเวลา</button></div>
           <p class="note">AI ใส่แฮชแท็กให้ทุกโพสต์โดยอัตโนมัติ ทั้งแท็กที่กำลังดังบน Facebook แท็กตามหมวด และแท็กที่ตรงกับสินค้านั้นๆ เช่น ครีมจะได้ #ครีมซอง</p>
         </div>
-      </details>
+      </div>
+    </section>
 
-      <details class="fold rv">
-        <summary><span>เพจ Facebook</span></summary>
-        <div class="fold-body">
+    <!-- เพจ Facebook -->
+    <section id="pg-page" class="page" hidden>
+      <header class="page-head">
+        <h1 tabindex="-1">เพจ Facebook</h1>
+        <p class="sub">เชื่อมเพจที่ใช้โพสต์ และดูโควตาของ Meta</p>
+      </header>
+      <div class="sheet">
+        <div class="sheet-body">
           <div id="fb-on" hidden>
             <p><strong id="fb-name"></strong><small id="fb-page"></small></p>
-            <div class="actions"><button id="fb-out" class="quiet">ออกจากระบบเพจ</button></div>
+            <div class="actions"><button id="fb-out" type="button" class="quiet">ออกจากระบบเพจ</button></div>
           </div>
           <div id="fb-off">
             <input id="fb-id" inputmode="numeric" placeholder="Page ID (ไม่ใส่ก็ได้)" aria-label="Page ID" autocomplete="off">
             <input id="fb-token" type="password" placeholder="Page Access Token" aria-label="Page Access Token" autocomplete="off">
-            <div class="actions"><button id="fb-save">บันทึกเพจ</button></div>
+            <div class="actions"><button id="fb-save" type="button">บันทึกเพจ</button></div>
           </div>
         </div>
-      </details>
-
-      <details id="usage-box" class="fold rv" hidden>
-        <summary><span>โควตา Meta</span><small>ต่อชั่วโมง</small></summary>
+      </div>
+      <div class="sheet" id="usage-box" hidden>
+        <div class="sheet-head"><h2>โควตา Meta</h2><small>ต่อชั่วโมง</small></div>
         <ul id="usage"></ul>
-        <div class="fold-body actions"><button id="usage-check" class="quiet">เช็กตอนนี้</button><small id="usage-at"></small></div>
-      </details>
-
-      <details class="fold rv">
-        <summary><span>Log การทำงาน</span><b id="c-logs">0</b></summary>
-        <div class="fold-body actions"><button id="clear-logs" class="quiet">เคลียร์</button></div>
-        <ul id="logs"></ul>
-      </details>
+        <div class="sheet-body toolbar"><button id="usage-check" type="button" class="quiet">เช็กตอนนี้</button><small id="usage-at"></small></div>
+      </div>
     </section>
+
+    <!-- Log การทำงาน -->
+    <section id="pg-logs" class="page" hidden>
+      <header class="page-head">
+        <h1 tabindex="-1">Log การทำงาน <b id="c-logs">0</b></h1>
+        <p class="sub">บันทึกการโพสต์และการหาสินค้าของระบบ</p>
+      </header>
+      <div class="sheet" id="logs-box">
+        <div class="sheet-body toolbar"><button id="clear-logs" type="button" class="quiet">เคลียร์</button></div>
+        <ul id="logs"></ul>
+      </div>
+    </section>
+
+    <!-- ตั้งค่าและสำรองข้อมูล: boost.js เติมเนื้อหา -->
+    <section id="pg-settings" class="page" hidden>
+      <header class="page-head">
+        <h1 tabindex="-1">ตั้งค่าและสำรองข้อมูล</h1>
+        <p class="sub">การแสดงผลจำไว้ในเครื่องนี้ ไฟล์ส่งออกเปิดใน Excel ได้</p>
+      </header>
+    </section>
+
   </main>
 </div>
 <div id="toast" role="status"></div>
