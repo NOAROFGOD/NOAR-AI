@@ -6,7 +6,7 @@ import worker from '../src/worker.js';
 import { checkClaims } from '../src/claims.js';
 import { similarity, lint, capEmoji, emojiCount } from '../src/diversity.js';
 import { groundBrief, fallbackBrief, chooseStrategy, composeCaption, recordPost, getBrief, DISCLOSURE, BUCKETS } from '../src/marketing.js';
-import { aggregate, rankBonus, mixFrom, learn, insights, syncMetrics, saveManual, BASE_MIX } from '../src/performance.js';
+import { aggregate, rankBonus, mixFrom, learn, insights, syncMetrics, saveManual, ranking, BASE_MIX } from '../src/performance.js';
 import { planVisual } from '../src/visual.js';
 import { tick } from '../src/autopilot.js';
 import { ensureMarketing } from '../src/mktdb.js';
@@ -376,4 +376,29 @@ test('migration 0016 and lazy creation agree: both create the same three tables'
   const db = { prepare: q => ({ run: async () => bare.prepare(q).run() }) };
   await ensureMarketing(db);
   assert.equal(bare.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name IN ('content_history','post_metrics','product_briefs')").get().n, 3);
+});
+
+test('ranking: posts are ordered by views, posts without a views figure come last with no rank and no invented zero', async () => {
+  const e = env(); await addProduct(e);
+  await published(e, 1, { angle: 'a' }, { views: 300, reactions: 30, comments: 6, shares: 4, link_clicks: 12 });
+  await published(e, 2, { angle: 'b' }, { views: 1200, reach: 900 });
+  await published(e, 3, { angle: 'c' });
+  await published(e, 4, { angle: 'd' }, { reactions: 5 }); // some number, but no views
+  const r = await ranking(e.DB);
+  assert.deepEqual(r.posts.map(p => [p.draft_id, p.rank]), [[2, 1], [1, 2], [4, null], [3, null]]);
+  assert.deepEqual([r.total_posts, r.measured_posts, r.total_views, r.avg_views, r.total_clicks], [4, 2, 1500, 750, 12]);
+  const one = r.posts.find(p => p.draft_id === 1);
+  assert.deepEqual([one.engagement, one.engagement_rate, one.ctr], [40, 0.1333, 0.04]);
+  const two = r.posts.find(p => p.draft_id === 2);
+  assert.deepEqual([two.reactions, two.engagement, two.engagement_rate, two.ctr, two.link_clicks], [null, null, null, null, null]);
+  assert.equal(r.posts.find(p => p.draft_id === 3).views, null);
+  // through the API, and the dashboard "clear" button does not hide posts from the analysis
+  await call(e, 'autopilot/clear', 'POST', { what: 'results' });
+  const api = await (await call(e, 'marketing/ranking')).json();
+  assert.equal(api.total_posts, 4);
+});
+
+test('ranking: empty page gives empty totals, not zeros', async () => {
+  const e = env(); await addProduct(e);
+  assert.deepEqual(await ranking(e.DB), { total_posts: 0, measured_posts: 0, total_views: null, avg_views: null, total_clicks: null, posts: [] });
 });

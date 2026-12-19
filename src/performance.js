@@ -2,6 +2,7 @@
 import { Fail } from './fail.js';
 import { fbReady } from './facebook.js';
 import { ensureMarketing } from './mktdb.js';
+import { ensure } from './store.js';
 
 export const MIN_GROUP = 3;      // posts a group needs before it may influence anything
 export const MIN_MIX_GROUP = 5;  // posts a bucket needs before its share may move
@@ -165,5 +166,34 @@ export async function insights(db) {
     clicked_not_sold: rows.filter(r => r.link_clicks > 0 && (r.conversions === 0 || r.sales === 0)).map(r => ({ draft_id: r.draft_id, product: r.name, link_clicks: r.link_clicks })),
     mix: mixFrom(groupBy(rows, 'bucket'), rows.length),
     unavailable: ['ผู้ติดตามที่เพิ่มต่อโพสต์ (Facebook ไม่ให้รายโพสต์)', 'การคลิกลิงก์ Affiliate ที่ Shopee และยอดขายต่อโพสต์ (กรอกเองที่ POST /api/marketing/metrics)']
+  };
+}
+
+// ---- per-post ranking (Analysis tab) ----
+// Every published post with the numbers we have. A number we do not have stays null ("no data"), never 0.
+// Posts are ranked by views; posts without a views figure come last and get no rank. The dashboard's "clear" button does not hide posts here.
+export async function ranking(db) {
+  await ensure(db);
+  await ensureMarketing(db);
+  const rows = (await db.prepare(`SELECT d.id AS draft_id, p.id AS product_id, p.name, p.image_url, d.post_url, d.published_at,
+      (SELECT id FROM product_photos WHERE product_id=p.id ORDER BY id DESC LIMIT 1) AS photo_id,
+      EXISTS(SELECT 1 FROM product_images WHERE product_id=p.id) AS has_pic,
+      m.reach, m.views, m.reactions, m.comments, m.shares, m.saves, m.link_clicks, m.conversions, m.sales, m.source, m.synced_at
+    FROM drafts d JOIN products p ON p.id=d.product_id LEFT JOIN post_metrics m ON m.draft_id=d.id
+    WHERE d.status='published'
+    ORDER BY CASE WHEN m.views IS NULL THEN 1 ELSE 0 END, m.views DESC, d.published_at DESC, d.id DESC LIMIT 200`).all()).results;
+  const posts = rows.map(({ photo_id, has_pic, image_url, ...r }) => {
+    const engagement = engagementOf(r);
+    return { ...r, image: photo_id ? '/api/photo/' + photo_id : image_url || (has_pic ? '/api/img/' + r.product_id : null),
+      engagement, engagement_rate: r.views > 0 && engagement != null ? share(engagement, r.views) : null, ctr: r.views > 0 && r.link_clicks != null ? share(r.link_clicks, r.views) : null };
+  });
+  let rank = 0;
+  for (const r of posts) r.rank = r.views != null ? ++rank : null;
+  const seen = posts.filter(r => r.views != null);
+  return {
+    total_posts: posts.length, measured_posts: seen.length,
+    total_views: seen.length ? sum(seen.map(r => r.views)) : null, avg_views: avg(seen.map(r => r.views)),
+    total_clicks: posts.some(r => r.link_clicks != null) ? sum(posts.map(r => r.link_clicks ?? 0)) : null,
+    posts
   };
 }

@@ -6,6 +6,14 @@
 <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <title>NOAR Affiliate</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="NOAR">
+<meta name="mobile-web-app-capable" content="yes">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link href="style.css" rel="stylesheet">
 </head>
@@ -15,6 +23,7 @@
 <nav aria-label="เมนูหลัก">
   <span class="pill" aria-hidden="true"></span>
   <a href="#dashboard">Dashboard</a>
+  <a href="#analysis">Analysis</a>
   <a href="#service">Service</a>
 </nav>
 <div id="app">
@@ -85,6 +94,36 @@
       </details>
     </section>
 
+    <section id="analysis" hidden>
+      <div class="hero rv">
+        <small class="eyebrow">NOAR Affiliate</small>
+        <h1>วิเคราะห์<br><span class="grad">ผลของแต่ละโพสต์</span></h1>
+        <p class="sub">จัดอันดับโพสต์บนเพจตามยอดวิว ตัวเลขมาจาก Facebook หรือที่คุณกรอกเอง</p>
+      </div>
+
+      <dl class="stats loading rv" id="a-stats">
+        <div><dd id="a-views">0</dd><dt>วิวรวม</dt></div>
+        <div><dd id="a-avg">0</dd><dt>วิวเฉลี่ยต่อโพสต์</dt></div>
+        <div><dd id="a-clicks">0</dd><dt>คลิกลิงก์รวม</dt></div>
+      </dl>
+
+      <div class="card rv" id="a-tools">
+        <div class="actions">
+          <select id="a-sort" aria-label="เรียงตาม">
+            <option value="views">เรียงตามยอดวิว</option>
+            <option value="reach">เรียงตามคนที่เข้าถึง</option>
+            <option value="engagement">เรียงตามปฏิสัมพันธ์</option>
+            <option value="link_clicks">เรียงตามคลิกลิงก์</option>
+            <option value="newest">โพสต์ล่าสุดก่อน</option>
+          </select>
+          <button id="a-sync" class="quiet">ดึงตัวเลขล่าสุด</button>
+        </div>
+        <small id="a-note"></small>
+      </div>
+
+      <ul id="a-list" class="rank rv"></ul>
+    </section>
+
     <section id="service" hidden>
       <div class="hero rv">
         <small class="eyebrow">NOAR Affiliate</small>
@@ -142,6 +181,7 @@
 </div>
 <div id="toast" role="status"></div>
 <script src="app.js"></script>
+<script src="boost.js"></script>
 <script src="fx.js"></script>
 </body>
 </html>

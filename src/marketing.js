@@ -6,7 +6,7 @@ import { normalizeCat } from './autopilot.js';
 import { ensure } from './store.js';
 import { ensureMarketing } from './mktdb.js';
 import { lint, capEmoji, maxSimilarity, opening, HOOK_MAX_SIMILARITY, BODY_MAX_SIMILARITY } from './diversity.js';
-import { learn, insights, syncMetrics, saveManual, BASE_MIX } from './performance.js';
+import { learn, insights, syncMetrics, saveManual, ranking, BASE_MIX } from './performance.js';
 import { planVisual } from './visual.js';
 
 // ---- vocabulary ----
@@ -220,6 +220,7 @@ export async function marketingApi(env, deps, m, id, body) {
   const db = env.DB;
   await ensureMarketing(db);
   if (m === 'GET' && id === 'insights') return [await insights(db)];
+  if (m === 'GET' && id === 'ranking') return [await ranking(db)];
   if (m === 'GET' && id === 'mix') {
     const l = await learn(db), recent = (await history(db, 20)).filter(h => BUCKETS[h.bucket]);
     return [{ target: l.mix.target, adapted: l.mix.adapted, reason: l.mix.reason, recent_posts: recent.length,

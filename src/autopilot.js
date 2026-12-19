@@ -354,6 +354,31 @@ export async function overview(env) {
   };
 }
 
+// Posting statistics for the dashboard. Days are Thai calendar days (UTC+7); published_at is stored in UTC.
+const thaiDay = ms => new Date(ms + 7 * 3600e3).toISOString().slice(0, 10);
+export async function stats(env, now = Date.now()) {
+  const db = env.DB, all = async (q, ...a) => (await db.prepare(q).bind(...a).all()).results;
+  const rows = await all("SELECT date(d.published_at,'+7 hours') AS d, p.category, p.name FROM drafts d JOIN products p ON p.id=d.product_id WHERE d.status='published' AND d.published_at > datetime('now','-30 days')");
+  const perDay = new Map(), byCat = new Map();
+  for (const r of rows) {
+    perDay.set(r.d, (perDay.get(r.d) || 0) + 1);
+    const c = normalizeCat(r.category, r.name);
+    byCat.set(c, (byCat.get(c) || 0) + 1);
+  }
+  const day = i => thaiDay(now - i * 86400e3);
+  const days = Array.from({ length: 14 }, (_, i) => ({ d: day(13 - i), n: perDay.get(day(13 - i)) || 0 }));
+  const sum = (from, to) => Array.from({ length: to - from }, (_, i) => perDay.get(day(from + i)) || 0).reduce((a, b) => a + b, 0);
+  // streak = consecutive days with a post, counted back from today (or from yesterday while today has none yet)
+  let streak = 0, i = perDay.get(day(0)) ? 0 : 1;
+  while (perDay.get(day(i))) { streak++; i++; }
+  const logs = await all("SELECT ok, count(*) AS n FROM service_logs WHERE kind='post' AND created_at > datetime('now','-7 days') GROUP BY ok");
+  const n = ok => logs.find(l => l.ok === ok)?.n || 0;
+  return {
+    today: perDay.get(day(0)) || 0, last7: sum(0, 7), prev7: sum(7, 14), avg7: Math.round(sum(0, 7) / 7 * 10) / 10, streak, total30: rows.length, days,
+    by_cat: [...byCat].map(([cat, n]) => ({ cat, n })).sort((a, b) => b.n - a.n), post_ok: n(1), post_fail: n(0)
+  };
+}
+
 function https(v) {
   const t = String(v || '').trim();
   try { if (t.length <= 2000 && new URL(t).protocol === 'https:') return t; } catch { /* below */ }
@@ -363,6 +388,7 @@ function https(v) {
 export async function autopilotApi(env, m, id, deps, body) {
   const db = env.DB;
   if (m === 'GET' && !id) return [await overview(env)];
+  if (m === 'GET' && id === 'stats') return [await stats(env)];
   if (m !== 'POST') return null;
   if (id === 'web') {
     const b = await body();
@@ -429,6 +455,11 @@ export async function autopilotApi(env, m, id, deps, body) {
     if (id === 'skip') await db.prepare('UPDATE products SET skipped=1 WHERE id=?').bind(b.product_id).run();
     else await db.prepare('UPDATE products SET affiliate_url=?, image_url=? WHERE id=?')
       .bind(https(b.url), b.image_url ? https(b.image_url) : null, b.product_id).run();
+  } else if (id === 'bulk-skip' || id === 'restore') {
+    // hide (or un-hide, for the undo button) several suggestions at once; 1-100 ids per call
+    const b = await body(), ids = b.product_ids ?? (b.product_id ? [b.product_id] : null);
+    if (!Array.isArray(ids) || !ids.length || ids.length > 100 || !ids.every(n => Number.isInteger(n) && n > 0)) throw new Fail(400, 'เลือกสินค้า 1-100 รายการ');
+    for (const pid of ids) await db.prepare('UPDATE products SET skipped=? WHERE id=?').bind(id === 'restore' ? 0 : 1, pid).run();
   } else if (id === 'find') {
     if (!env.AI || !env.TAVILY_API_KEY) throw new Fail(503, 'ต้องมี Workers AI และ TAVILY_API_KEY ก่อน');
     const b = await body();

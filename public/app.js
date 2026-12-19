@@ -270,13 +270,14 @@ function render(force) {
 }
 
 function route() {
-  const page = location.hash === '#service' ? 'service' : 'dashboard';
+  const page = ['#service', '#analysis'].includes(location.hash) ? location.hash.slice(1) : 'dashboard';
   for (const s of document.querySelectorAll('section')) s.hidden = s.id !== page;
   for (const a of document.querySelectorAll('nav a')) {
     if (a.hash === '#' + page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   }
   slide();
   scrollTo({ top: 0 });
+  if (page === 'analysis') loadAnalysis();
 }
 function slide() {
   const cur = document.querySelector('nav a[aria-current]'), pill = document.querySelector('nav .pill');
@@ -361,6 +362,84 @@ $('m-save').onclick = () => act($('m-save'), async () => {
   render(true);
   $('manual').open = false; $('queued-box').open = true;
   say('บันทึกแล้ว รอ AI โพสต์');
+});
+
+// ---- Analysis tab: every published post, ranked ----
+let board = null;
+const num = n => n == null ? null : Number(n).toLocaleString('th-TH');
+const pct = n => n == null ? null : (n * 100).toLocaleString('th-TH', { maximumFractionDigits: 1 }) + '%';
+const SORTS = { views: r => r.views, reach: r => r.reach, engagement: r => r.engagement, link_clicks: r => r.link_clicks, newest: r => Date.parse(r.published_at.replace(' ', 'T') + 'Z') };
+const FIELDS = [['views', 'ยอดวิว'], ['reach', 'เข้าถึง'], ['reactions', 'รีแอคชัน'], ['comments', 'คอมเมนต์'], ['shares', 'แชร์'], ['link_clicks', 'คลิกลิงก์']];
+function sorted() {
+  const by = SORTS[$('a-sort').value], hasNum = r => by(r) != null;
+  // posts without the chosen number go last, in newest-first order; they get no rank
+  return [...board.posts].sort((a, b) => hasNum(a) !== hasNum(b) ? hasNum(b) - hasNum(a) : (by(b) ?? 0) - (by(a) ?? 0) || b.draft_id - a.draft_id);
+}
+function metricEditor(r, li) {
+  const box = el('details', '', li, 'edit');
+  el('summary', 'กรอกตัวเลขเอง', box);
+  el('small', 'ใส่เฉพาะช่องที่รู้ ช่องที่เว้นว่างจะไม่ถูกแก้ ดูตัวเลขได้ที่ Meta Business Suite', box);
+  const grid = el('div', '', box, 'metric-grid'), inputs = {};
+  for (const [key, label] of FIELDS) {
+    const wrap = el('label', label, grid);
+    const i = el('input', '', wrap); i.type = 'number'; i.min = '0'; i.inputMode = 'numeric'; i.placeholder = r[key] == null ? '-' : String(r[key]); i.setAttribute('aria-label', label + ' ' + r.name);
+    inputs[key] = i;
+  }
+  const save = el('button', 'บันทึกตัวเลข', box);
+  save.onclick = () => act(save, async () => {
+    const body = { draft_id: r.draft_id };
+    for (const [k, i] of Object.entries(inputs)) if (i.value !== '') body[k] = i.value;
+    await api('marketing/metrics', body);
+    await loadAnalysis(true);
+    say('บันทึกตัวเลขแล้ว');
+  });
+}
+function renderAnalysis() {
+  const b = board;
+  $('a-stats').classList.remove('loading');
+  countTo($('a-views'), b.total_views ?? 0); countTo($('a-avg'), b.avg_views ?? 0); countTo($('a-clicks'), b.total_clicks ?? 0);
+  const list = $('a-list');
+  list.replaceChildren();
+  const top = Math.max(1, ...b.posts.map(r => r.views || 0));
+  const by = SORTS[$('a-sort').value];
+  let rank = 0;
+  for (const r of sorted()) {
+    const li = el('li', '', list, 'arow');
+    const place = by(r) != null && $('a-sort').value !== 'newest' ? ++rank : null;
+    const head = el('div', '', li, 'rowhead');
+    el('span', place ?? '–', head, 'place' + (place && place <= 3 ? ' top' + place : ''));
+    if (r.image) { const i = el('img', '', head, 'thumb'); i.src = r.image; i.alt = ''; i.loading = 'lazy'; i.referrerPolicy = 'no-referrer'; } else el('span', '', head, 'noimg thumb');
+    const text = el('div', '', head, 'rowtext');
+    el('strong', r.name, text);
+    el('small', when(r.published_at), text);
+    const big = el('div', '', head, 'bignum');
+    el('strong', r.views == null ? 'ไม่มีข้อมูล' : num(r.views), big, r.views == null ? 'mute' : '');
+    el('small', 'วิว', big);
+    if (r.views != null) { const bar = el('div', '', li, 'bar'); el('i', '', bar).style.width = Math.max(2, r.views * 100 / top) + '%'; }
+    const row = el('div', '', li, 'chips');
+    const chip = (label, v, cls = 'price') => { if (v != null) el('span', label + ' ' + v, row, 'chip ' + cls); };
+    chip('เข้าถึง', num(r.reach)); chip('รีแอคชัน', num(r.reactions)); chip('คอมเมนต์', num(r.comments)); chip('แชร์', num(r.shares)); chip('คลิกลิงก์', num(r.link_clicks));
+    chip('ปฏิสัมพันธ์/วิว', pct(r.engagement_rate), 'high'); chip('คลิก/วิว', pct(r.ctr), 'high');
+    if (r.views == null) el('span', Date.now() - Date.parse(r.published_at.replace(' ', 'T') + 'Z') < 3 * 3600e3 ? 'เพิ่งโพสต์ รอดึงตัวเลข' : 'ยังไม่มีตัวเลข', row, 'chip thin');
+    const foot = el('div', '', li, 'actions');
+    if (r.post_url) link('เปิดโพสต์', r.post_url, foot);
+    if (r.synced_at) el('small', (r.source === 'manual' ? 'กรอกเอง ' : r.source === 'mixed' ? 'Facebook + กรอกเอง ' : 'จาก Facebook ') + when(r.synced_at), foot);
+    metricEditor(r, li);
+  }
+  empty(list, 'ยังไม่มีโพสต์บนเพจ เมื่อระบบโพสต์แล้วจะแสดงที่นี่');
+  $('a-note').textContent = b.total_posts ? 'มี ' + b.total_posts + ' โพสต์ มีตัวเลขวิว ' + b.measured_posts + ' โพสต์ ระบบดึงตัวเลขให้เองหลังโพสต์ 3 ชั่วโมง นานสุด 14 วัน ช่องที่ไม่มีข้อมูลจะไม่ถูกเดาเป็น 0' : '';
+}
+async function loadAnalysis(force) {
+  if (board && !force && Date.now() - board.at < 20000) return;
+  try { board = { ...await api('marketing/ranking'), at: Date.now() }; renderAnalysis(); } catch (e) { say(e.message); }
+}
+$('a-sort').onchange = () => board && renderAnalysis();
+const SYNC = { no_facebook: 'ยังตั้งค่า Facebook ไม่ครบ ดูที่ Service', bad_token: 'Page Token ใช้ไม่ได้ ตรวจที่ Service' };
+$('a-sync').onclick = () => act($('a-sync'), async () => {
+  say('กำลังดึงตัวเลขจาก Facebook');
+  const r = await api('marketing/sync', {});
+  await loadAnalysis(true);
+  say(r.skipped ? SYNC[r.skipped] || 'ยังดึงไม่ได้' : r.stopped ? 'Facebook จำกัดการเรียก ดึงได้ ' + r.synced + ' โพสต์ ลองใหม่ภายหลัง' : r.synced ? 'อัปเดตตัวเลข ' + r.synced + ' โพสต์แล้ว' : 'ยังไม่มีโพสต์ที่ต้องอัปเดต (ดึงได้หลังโพสต์ 3 ชั่วโมง ทุก 12 ชั่วโมง)');
 });
 addEventListener('hashchange', route);
 addEventListener('resize', slide);

@@ -600,3 +600,41 @@ test('hashtags: product, category and trending tags; digits and risky words are 
   assert.ok(t.every(x => /^#[^\s\d]+$/u.test(x)) && !t.includes('#ขายดี') && t.length <= 12 && new Set(t).size === t.length);
   assert.equal(cleanTag('ราคา99'), null);
 });
+
+// ---- helpers: stats and bulk skip ----
+test('autopilot stats: per-day counts, streak, 7-day totals and post success rate', async () => {
+  const e = env();
+  const empty = await (await call(e, 'autopilot/stats')).json();
+  assert.deepEqual([empty.today, empty.streak, empty.last7, empty.post_ok], [0, 0, 0, 0]);
+  assert.equal(empty.days.length, 14);
+  await add(e, 1);
+  // two posts today, one yesterday, one three days ago
+  await e.DB.prepare("INSERT INTO drafts(product_id,caption,status,published_at) VALUES(1,'c','published',datetime('now'))").run();
+  await e.DB.prepare("INSERT INTO drafts(product_id,caption,status,published_at) VALUES(1,'c','published',datetime('now'))").run();
+  await e.DB.prepare("INSERT INTO drafts(product_id,caption,status,published_at) VALUES(1,'c','published',datetime('now','-1 day'))").run();
+  await e.DB.prepare("INSERT INTO drafts(product_id,caption,status,published_at) VALUES(1,'c','published',datetime('now','-3 days'))").run();
+  await e.DB.prepare("INSERT INTO service_logs(kind,ok,message) VALUES('post',1,'a'),('post',1,'b'),('post',0,'c'),('discover',0,'d')").run();
+  const s = await (await call(e, 'autopilot/stats')).json();
+  assert.equal(s.total30, 4);
+  assert.equal(s.last7, 4);
+  assert.equal(s.streak, 2);
+  assert.equal(s.today, 2);
+  assert.deepEqual([s.post_ok, s.post_fail], [2, 1]);
+  assert.equal(s.days.reduce((a, d) => a + d.n, 0), 4);
+  assert.equal(s.by_cat.reduce((a, c) => a + c.n, 0), 4);
+});
+
+test('autopilot bulk-skip: hides many suggestions, rejects bad input', async () => {
+  const e = env();
+  await add(e, 1); await add(e, 2); await add(e, 3);
+  assert.equal((await call(e, 'autopilot/bulk-skip', 'POST', { product_ids: [] })).status, 400);
+  assert.equal((await call(e, 'autopilot/bulk-skip', 'POST', { product_ids: ['1'] })).status, 400);
+  assert.equal((await call(e, 'autopilot/bulk-skip', 'POST', { product_ids: [1, 2] })).status, 200);
+  const rows = (await e.DB.prepare('SELECT id, skipped FROM products ORDER BY id').all()).results;
+  assert.deepEqual(rows.map(r => r.skipped), [1, 1, 0]);
+  // undo: restore brings them back, by list or by a single id
+  assert.equal((await call(e, 'autopilot/restore', 'POST', { product_ids: [1] })).status, 200);
+  assert.equal((await call(e, 'autopilot/restore', 'POST', { product_id: 2 })).status, 200);
+  assert.equal((await call(e, 'autopilot/restore', 'POST', {})).status, 400);
+  assert.deepEqual((await e.DB.prepare('SELECT skipped FROM products ORDER BY id').all()).results.map(r => r.skipped), [0, 0, 0]);
+});
